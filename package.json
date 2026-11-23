@@ -1,0 +1,15 @@
+{
+  "name": "shift-together",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler pages dev public",
+    "db:local": "wrangler d1 migrations apply shift-together --local",
+    "db:remote": "wrangler d1 migrations apply shift-together --remote",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

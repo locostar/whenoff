@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7fb">
+  <title>우리 근무표</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <main>
+    <section id="auth" class="auth-shell" hidden>
+      <div class="auth-card">
+        <div class="brand-mark">✳</div>
+        <p class="eyebrow">OUR SHIFT CALENDAR</p>
+        <h1>우리의 시간을<br>함께 맞춰요.</h1>
+        <p class="muted">교대 근무도, 소중한 약속도<br>한 달력에서 나란히 확인해요.</p>
+        <div class="tabs">
+          <button type="button" class="tab active" id="login-tab">로그인</button>
+          <button type="button" class="tab" id="register-tab">회원가입</button>
+        </div>
+        <form id="auth-form">
+          <label id="name-label" hidden>이름<input name="name" maxlength="30" autocomplete="name" placeholder="달력에 표시할 이름"></label>
+          <label>이메일<input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="hello@example.com"></label>
+          <label>비밀번호<input name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="128" placeholder="10자 이상 입력"></label>
+          <button class="primary wide" id="auth-submit">로그인</button>
+        </form>
+        <p class="auth-foot">우리의 일상을 조금 더 가깝게 ✨</p>
+      </div>
+    </section>
+
+    <section id="app" class="app-shell" hidden>
+      <header class="topbar">
+        <div class="brand"><span class="brand-mark small">✳</span><span>우리 근무표<small>OUR SHIFT CALENDAR</small></span></div>
+        <div class="header-actions"><span id="user-name" class="user-name"></span><button id="logout" class="text-button">로그아웃</button></div>
+      </header>
+      <div class="content">
+        <div class="intro">
+          <div><p class="eyebrow">TOGETHER, EVERY DAY</p><h1>우리의 근무 달력 <span>✳</span></h1><p class="muted">서로의 하루를 확인하고, 함께할 시간을 찾아보세요.</p></div>
+          <button id="invite" class="outline">＋ 초대 링크 만들기</button>
+        </div>
+        <div class="toolbar">
+          <div class="group-control"><label for="group-select">함께 보는 달력</label><select id="group-select"></select><button id="new-group" class="icon-button" title="새 그룹 만들기" aria-label="새 그룹 만들기">＋</button></div>
+          <div id="members" class="members"></div>
+        </div>
+        <section class="calendar-card">
+          <div class="calendar-header">
+            <div class="month-nav"><button id="previous" class="icon-button" aria-label="이전 달">‹</button><h2 id="month-title"></h2><button id="next" class="icon-button" aria-label="다음 달">›</button><button id="today" class="today-button">오늘</button></div>
+            <button id="batch-toggle" class="outline">날짜 여러 개 선택</button>
+          </div>
+          <div id="batch-bar" class="batch-bar" hidden>
+            <span id="batch-count">날짜를 선택해 주세요</span>
+            <select id="batch-kind" aria-label="일괄 적용할 근무"><option value="morning">모닝</option><option value="day">데이</option><option value="night">나이트</option><option value="off">휴무</option><option value="vacation">휴가</option><option value="clear">근무 지우기</option></select>
+            <button id="batch-apply" class="primary">적용</button><button id="batch-cancel" class="text-button">취소</button>
+          </div>
+          <div class="weekdays"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+          <div id="calendar" class="calendar"></div>
+          <div class="calendar-footer"><span><i class="legend-dot"></i> 오늘</span><span>날짜를 눌러 근무와 일정을 입력하세요</span></div>
+        </section>
+        <p class="privacy-note">🔒 그룹에 참여한 사람만 달력을 볼 수 있어요.</p>
+      </div>
+    </section>
+    <p id="loading" class="loading">달력을 준비하고 있어요...</p>
+  </main>
+
+  <dialog id="day-dialog">
+    <div class="dialog-head"><div><p class="eyebrow">DAILY SCHEDULE</p><h2 id="day-title"></h2></div><button class="icon-button" data-close="day-dialog" aria-label="닫기">×</button></div>
+    <p class="section-title">나의 근무</p>
+    <div id="shift-buttons" class="shift-buttons"></div>
+    <p class="section-title">그룹 근무</p>
+    <div id="day-shifts" class="event-list"></div>
+    <p class="section-title">함께 보는 일정</p>
+    <div id="day-events" class="event-list"></div>
+    <form id="event-form">
+      <input type="hidden" name="id">
+      <label>일정 제목<input name="title" maxlength="100" required placeholder="어떤 일정이 있나요?"></label>
+      <label>시간 <span class="optional">선택</span><input name="time" type="time"></label>
+      <label>메모 <span class="optional">선택</span><textarea name="memo" maxlength="1000" rows="2" placeholder="함께 나누고 싶은 내용을 적어주세요"></textarea></label>
+      <div class="form-actions"><button type="button" id="cancel-edit" class="text-button" hidden>수정 취소</button><button class="primary" id="event-submit">일정 추가</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="group-dialog">
+    <div class="dialog-head"><h2>새 그룹 만들기</h2><button class="icon-button" data-close="group-dialog" aria-label="닫기">×</button></div>
+    <form id="group-form"><label>그룹 이름<input name="name" maxlength="40" required placeholder="예: 우리 가족"></label><button class="primary wide">그룹 만들기</button></form>
+  </dialog>
+  <dialog id="invite-dialog">
+    <div class="dialog-head"><h2>함께 볼 사람 초대하기</h2><button class="icon-button" data-close="invite-dialog" aria-label="닫기">×</button></div>
+    <p class="muted">아래 링크로 가입하거나 로그인하면 이 그룹에 참여할 수 있어요. 링크는 7일 후 만료되며, 링크를 받은 사람은 누구나 참여할 수 있으니 신뢰하는 사람에게만 공유해 주세요.</p>
+    <label>초대 링크<input id="invite-link" readonly></label>
+    <button id="copy-invite" class="primary wide">링크 복사하기</button>
+  </dialog>
+</body>
+</html>
