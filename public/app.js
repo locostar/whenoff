@@ -350,14 +350,29 @@ $("#copy-invite").addEventListener("click", handle(async () => {
   notice("초대 링크를 복사했어요.");
 }));
 document.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", () => $(`#${button.dataset.close}`).close()));
-$("#previous").addEventListener("click", handle(async () => {
-  state.month = new Date(state.month.getFullYear(), state.month.getMonth() - 1, 1);
+async function changeMonth(offset) {
+  state.month = new Date(state.month.getFullYear(), state.month.getMonth() + offset, 1);
   await loadCalendar();
-}));
-$("#next").addEventListener("click", handle(async () => {
-  state.month = new Date(state.month.getFullYear(), state.month.getMonth() + 1, 1);
-  await loadCalendar();
-}));
+}
+$("#previous").addEventListener("click", handle(() => changeMonth(-1)));
+$("#next").addEventListener("click", handle(() => changeMonth(1)));
+let touchStart = null;
+$("#calendar").addEventListener("touchstart", (event) => {
+  if (event.touches.length !== 1) { touchStart = null; return; }
+  const touch = event.touches[0];
+  touchStart = { x: touch.clientX, y: touch.clientY };
+}, { passive: true });
+$("#calendar").addEventListener("touchcancel", () => { touchStart = null; }, { passive: true });
+$("#calendar").addEventListener("touchend", handle(async (event) => {
+  if (!touchStart || event.touches.length !== 0 || event.changedTouches.length !== 1) { touchStart = null; return; }
+  const dx = event.changedTouches[0].clientX - touchStart.x;
+  const dy = event.changedTouches[0].clientY - touchStart.y;
+  touchStart = null;
+  if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+    if (event.cancelable) event.preventDefault();
+    await changeMonth(dx < 0 ? 1 : -1);
+  }
+}), { passive: false });
 $("#today").addEventListener("click", handle(async () => {
   const now = new Date();
   state.month = new Date(now.getFullYear(), now.getMonth(), 1);

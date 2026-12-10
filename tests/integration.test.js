@@ -31,6 +31,10 @@ test("가입, 공유, 근무와 일정의 접근 권한", { skip: !base }, async
   const groups = await request("/groups", { cookie: alice.cookie });
   const groupId = groups.data.groups[0].id;
   const calendar = `/groups/${groupId}/calendar?month=2026-11`;
+  const bobPersonal = (await request("/groups", { cookie: bob.cookie })).data.groups[0].id;
+  assert.equal((await request(`/groups/${bobPersonal}/shifts`, { method: "POST", cookie: bob.cookie, body: { dates: ["2026-11-20"], kind: "day" } })).status, 200);
+  const beforeJoinEvent = await request(`/groups/${bobPersonal}/events`, { method: "POST", cookie: bob.cookie, body: { date: "2026-11-20", title: "가입 전 일정" } });
+  assert.equal(beforeJoinEvent.status, 201);
   assert.equal((await request(calendar, { cookie: outsider.cookie })).status, 403);
   const invite = await request(`/groups/${groupId}/invite`, { method: "POST", cookie: alice.cookie });
   assert.equal(invite.status, 201);
@@ -38,6 +42,15 @@ test("가입, 공유, 근무와 일정의 접근 권한", { skip: !base }, async
   assert.equal((await request("/join", { method: "POST", cookie: bob.cookie, body: { token: "0".repeat(64) } })).status, 404);
   const bobGroups = await request("/groups", { cookie: bob.cookie });
   assert.equal(bobGroups.data.groups.find((group) => group.id === groupId).member_names, "alice, bob");
+  const existing = await request(calendar, { cookie: alice.cookie });
+  assert.equal(existing.data.shifts[0].kind, "day");
+  assert.equal(existing.data.events[0].title, "가입 전 일정");
+  assert.equal((await request(`/groups/${groupId}/events`, { method: "PUT", cookie: alice.cookie, body: { id: beforeJoinEvent.data.id, date: "2026-11-20", title: "변경" } })).status, 404);
+  assert.equal((await request(`/groups/${groupId}/shifts`, { method: "POST", cookie: bob.cookie, body: { dates: ["2026-11-20"], kind: "night" } })).status, 200);
+  const personalCalendar = `/groups/${bobPersonal}/calendar?month=2026-11`;
+  assert.equal((await request(personalCalendar, { cookie: bob.cookie })).data.shifts[0].kind, "night");
+  assert.equal((await request(`/groups/${bobPersonal}/events`, { method: "DELETE", cookie: bob.cookie, body: { id: beforeJoinEvent.data.id } })).status, 200);
+  assert.equal((await request(`/groups/${groupId}/shifts`, { method: "POST", cookie: bob.cookie, body: { dates: ["2026-11-20"], kind: null } })).status, 200);
 
   const shifts = `/groups/${groupId}/shifts`;
   assert.equal((await request(shifts, { method: "POST", cookie: alice.cookie, body: { dates: ["2026-11-24", "2026-11-25"], kind: "morning" } })).status, 200);
@@ -57,6 +70,10 @@ test("가입, 공유, 근무와 일정의 접근 권한", { skip: !base }, async
   assert.equal(shared.data.members.length, 2);
   assert.equal(shared.data.shifts.length, 3);
   assert.equal(shared.data.events[0].title, "변경");
+  const outsiderGroup = (await request("/groups", { cookie: outsider.cookie })).data.groups[0].id;
+  const outsiderCalendar = await request(`/groups/${outsiderGroup}/calendar?month=2026-11`, { cookie: outsider.cookie });
+  assert.deepEqual(outsiderCalendar.data.shifts, []);
+  assert.deepEqual(outsiderCalendar.data.events, []);
   assert.equal((await request(events, { method: "DELETE", cookie: alice.cookie, body: { id: event.data.id } })).status, 200);
   const range = await request(events, { method: "POST", cookie: alice.cookie, body: { date: "2026-11-29", endDate: "2026-12-02", color: "pink", title: "여행" } });
   assert.equal(range.status, 201);

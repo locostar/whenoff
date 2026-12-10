@@ -17,6 +17,7 @@
         <p class="eyebrow">OUR SHIFT CALENDAR</p>
         <h1>우리의 시간을<br>함께 맞춰요.</h1>
         <p class="muted">교대 근무도, 소중한 약속도<br>한 달력에서 나란히 확인해요.</p>
+        <p class="muted sharing-hint">가입 후 입력한 근무와 일정은 참여한 모든 공유 그룹의 사람들에게 보입니다.</p>
         <div class="tabs">
           <button type="button" class="tab active" id="login-tab">로그인</button>
           <button type="button" class="tab" id="register-tab">회원가입</button>
@@ -47,7 +48,7 @@
         </div>
         <section class="calendar-card">
           <div class="calendar-header">
-            <div class="month-nav"><button id="previous" class="icon-button" aria-label="이전 달">‹</button><h2 id="month-title"></h2><button id="next" class="icon-button" aria-label="다음 달">›</button><button id="today" class="today-button">오늘</button></div>
+            <div class="month-nav"><button id="previous" class="icon-button" aria-label="이전 달">‹</button><h2 id="month-title"></h2><button id="next" class="icon-button" aria-label="다음 달">›</button><button id="today" class="today-button" aria-label="현재 날짜로 이동" title="현재 날짜로 이동">◎</button></div>
             <button id="batch-toggle" class="outline">날짜 여러 개 선택</button>
           </div>
           <div id="batch-bar" class="batch-bar" hidden>
@@ -57,9 +58,9 @@
           </div>
           <div class="weekdays"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
           <div id="calendar" class="calendar"></div>
-          <div class="calendar-footer"><span><i class="legend-dot"></i> 오늘</span><span>번호는 위 그룹원, 색상은 근무 종류 또는 일정 색상이에요</span></div>
+          <div class="calendar-footer"><span>번호는 위 그룹원, 색상은 근무 종류 또는 일정 색상이에요</span></div>
         </section>
-        <p class="privacy-note">🔒 그룹에 참여한 사람만 달력을 볼 수 있어요.</p>
+        <p class="privacy-note">🔒 내 근무와 일정은 내가 참여한 모든 그룹의 사람들에게 보입니다.</p>
       </div>
     </section>
     <p id="loading" class="loading">달력을 준비하고 있어요...</p>
@@ -94,7 +95,7 @@
   </dialog>
   <dialog id="invite-dialog">
     <div class="dialog-head"><h2>함께 볼 사람 초대하기</h2><button class="icon-button" data-close="invite-dialog" aria-label="닫기">×</button></div>
-    <p class="muted">아래 링크로 가입하거나 로그인하면 이 그룹에 참여할 수 있어요. 링크는 7일 후 만료되며, 링크를 받은 사람은 누구나 참여할 수 있으니 신뢰하는 사람에게만 공유해 주세요.</p>
+    <p class="muted">초대받은 사람이 참여하면 서로의 기존 및 새로운 근무와 일정이 보입니다. 링크는 7일 후 만료되며 링크를 받은 사람은 누구나 참여할 수 있으니 신뢰하는 사람에게만 공유해 주세요.</p>
     <label>초대 링크<input id="invite-link" readonly></label>
     <button id="copy-invite" class="primary wide">링크 복사하기</button>
   </dialog>

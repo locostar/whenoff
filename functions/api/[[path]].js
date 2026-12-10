@@ -192,9 +192,9 @@ export async function onRequest({ request, env }) {
       const members = await db.prepare(
         "SELECT users.id, users.name FROM memberships JOIN users ON users.id = memberships.user_id WHERE memberships.group_id = ? ORDER BY memberships.joined_at, users.id",
       ).bind(groupId).all();
-      const shifts = await db.prepare("SELECT user_id, date, kind FROM shifts WHERE group_id = ? AND date >= ? AND date <= ?")
+      const shifts = await db.prepare("SELECT s.user_id, s.date, s.kind FROM personal_shifts AS s JOIN memberships AS m ON m.user_id = s.user_id WHERE m.group_id = ? AND s.date >= ? AND s.date <= ?")
         .bind(groupId, `${month}-01`, `${month}-31`).all();
-      const events = await db.prepare("SELECT id, user_id, date, end_date, color, title, time, memo FROM events WHERE group_id = ? AND date <= ? AND end_date >= ? ORDER BY date, time, created_at, id")
+      const events = await db.prepare("SELECT e.id, e.user_id, e.date, e.end_date, e.color, e.title, e.time, e.memo FROM personal_events AS e JOIN memberships AS m ON m.user_id = e.user_id WHERE m.group_id = ? AND e.date <= ? AND e.end_date >= ? ORDER BY e.date, e.time, e.created_at, e.id")
         .bind(groupId, `${month}-31`, `${month}-01`).all();
       return response({ members: members.results, shifts: shifts.results, events: events.results });
     }
@@ -204,8 +204,8 @@ export async function onRequest({ request, env }) {
       if (body.kind !== null && !KINDS.has(body.kind)) return fail("근무 종류를 선택해 주세요.");
       const dates = [...new Set(body.dates)];
       const statements = dates.map((date) => body.kind === null
-        ? db.prepare("DELETE FROM shifts WHERE group_id = ? AND user_id = ? AND date = ?").bind(groupId, user.id, date)
-        : db.prepare("INSERT INTO shifts (group_id, user_id, date, kind) VALUES (?, ?, ?, ?) ON CONFLICT(group_id, user_id, date) DO UPDATE SET kind = excluded.kind").bind(groupId, user.id, date, body.kind));
+        ? db.prepare("DELETE FROM personal_shifts WHERE user_id = ? AND date = ?").bind(user.id, date)
+        : db.prepare("INSERT INTO personal_shifts (user_id, date, kind) VALUES (?, ?, ?) ON CONFLICT(user_id, date) DO UPDATE SET kind = excluded.kind").bind(user.id, date, body.kind));
       await db.batch(statements);
       return response({ ok: true });
     }
@@ -221,21 +221,21 @@ export async function onRequest({ request, env }) {
       }
       if (method === "PUT") {
         if (typeof body.id !== "string") return fail("일정을 선택해 주세요.");
-        const result = await db.prepare("UPDATE events SET date = ?, end_date = ?, color = ?, title = ?, time = ?, memo = ? WHERE id = ? AND group_id = ? AND user_id = ?")
-          .bind(body.date, endDate, color, title, time, memo || null, body.id, groupId, user.id).run();
+        const result = await db.prepare("UPDATE personal_events SET date = ?, end_date = ?, color = ?, title = ?, time = ?, memo = ? WHERE id = ? AND user_id = ?")
+          .bind(body.date, endDate, color, title, time, memo || null, body.id, user.id).run();
         if (!result.meta.changes) return fail("일정을 찾을 수 없거나 수정 권한이 없습니다.", 404);
         return response({ ok: true });
       }
       const id = crypto.randomUUID();
-      await db.prepare("INSERT INTO events (id, group_id, user_id, date, end_date, color, title, time, memo, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(id, groupId, user.id, body.date, endDate, color, title, time, memo || null, Date.now()).run();
+      await db.prepare("INSERT INTO personal_events (id, user_id, date, end_date, color, title, time, memo, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, user.id, body.date, endDate, color, title, time, memo || null, Date.now()).run();
       return response({ id }, 201);
     }
     if (resource === "events" && method === "DELETE") {
       const body = await readBody(request);
       if (typeof body?.id !== "string") return fail("일정을 선택해 주세요.");
-      const result = await db.prepare("DELETE FROM events WHERE id = ? AND group_id = ? AND user_id = ?")
-        .bind(body.id, groupId, user.id).run();
+      const result = await db.prepare("DELETE FROM personal_events WHERE id = ? AND user_id = ?")
+        .bind(body.id, user.id).run();
       if (!result.meta.changes) return fail("일정을 찾을 수 없거나 삭제 권한이 없습니다.", 404);
       return response({ ok: true });
     }
