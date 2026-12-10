@@ -192,10 +192,13 @@ function renderCalendar() {
         }
       }
     }
-    segments.sort((a, b) => a.start - b.start || a.end - b.end || a.userId.localeCompare(b.userId) || a.text.localeCompare(b.text));
+    segments.sort((a, b) => Number(!!a.event) - Number(!!b.event) || a.start - b.start || a.end - b.end || a.userId.localeCompare(b.userId) || a.text.localeCompare(b.text));
     const lanes = [];
+    let eventLaneStart = null;
     for (const segment of segments) {
-      let lane = lanes.findIndex((end) => end < segment.start);
+      if (segment.event && eventLaneStart === null) eventLaneStart = lanes.length;
+      const startLane = segment.event ? eventLaneStart : 0;
+      let lane = lanes.findIndex((end, index) => index >= startLane && end < segment.start);
       if (lane === -1) lane = lanes.length;
       lanes[lane] = segment.end;
       segment.lane = lane;
@@ -222,6 +225,7 @@ function renderCalendar() {
           return;
         }
         state.selectedDate = date;
+        $("#day-shift-section").hidden = false;
         resetEventForm();
         renderDay();
         $("#day-dialog").showModal();
@@ -298,8 +302,8 @@ function renderDay() {
     const [background, foreground] = memberColors(event.user_id);
     item.style.backgroundColor = background;
     item.style.color = foreground;
-    item.append(element("strong", "", `${event.time ? `${event.time} · ` : ""}${event.title}`));
-    item.append(element("p", "", `${memberName(event.user_id)} · ${event.date}${event.end_date !== event.date ? ` ~ ${event.end_date}` : ""}${event.memo ? ` · ${event.memo}` : ""}`));
+    item.append(element("strong", "", event.title));
+    item.append(element("p", "", `${memberName(event.user_id)} · ${event.date}${event.end_date !== event.date ? ` ~ ${event.end_date}` : ""}`));
     if (event.user_id === state.user.id) {
       const actions = element("div", "event-actions");
       const edit = element("button", "", "수정");
@@ -373,6 +377,7 @@ $("#event-entry-open").addEventListener("click", () => {
   state.selectedDate = !$("#shift-entry").hidden && $("#shift-entry-date").value
     ? $("#shift-entry-date").value
     : monthString(state.month) === today.slice(0, 7) ? today : `${monthString(state.month)}-01`;
+  $("#day-shift-section").hidden = true;
   resetEventForm();
   renderDay();
   $("#day-dialog").showModal();

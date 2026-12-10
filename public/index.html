@@ -77,11 +77,13 @@
 
   <dialog id="day-dialog">
     <div class="dialog-head"><div><p class="eyebrow">DAILY SCHEDULE</p><h2 id="day-title"></h2></div><button class="icon-button" data-close="day-dialog" aria-label="닫기">×</button></div>
-    <p class="section-title">나의 근무</p>
-    <p class="muted shift-hint">근무를 선택하면 바로 저장돼요. 일정은 작성하지 않아도 됩니다.</p>
-    <div id="shift-buttons" class="shift-buttons"></div>
-    <p class="section-title">그룹 근무</p>
-    <div id="day-shifts" class="event-list"></div>
+    <div id="day-shift-section">
+      <p class="section-title">나의 근무</p>
+      <p class="muted shift-hint">근무를 선택하면 바로 저장돼요. 일정은 작성하지 않아도 됩니다.</p>
+      <div id="shift-buttons" class="shift-buttons"></div>
+      <p class="section-title">그룹 근무</p>
+      <div id="day-shifts" class="event-list"></div>
+    </div>
     <p class="section-title">함께 보는 일정 <span class="optional">선택</span></p>
     <div id="day-events" class="event-list"></div>
     <form id="event-form">
@@ -90,8 +92,8 @@
       <label>종료일<input name="endDate" type="date" required></label>
       <label>일정 제목<input name="title" maxlength="100" required placeholder="어떤 일정이 있나요?"></label>
       <input type="hidden" name="color" value="blue">
-      <label>시간 <span class="optional">선택</span><input name="time" type="time"></label>
-      <label>메모 <span class="optional">선택</span><textarea name="memo" maxlength="1000" rows="2" placeholder="함께 나누고 싶은 내용을 적어주세요"></textarea></label>
+      <input type="hidden" name="time">
+      <input type="hidden" name="memo">
       <p class="muted event-range-hint">기간 일정은 하나의 일정으로 저장돼요. 수정하거나 삭제하면 전체 기간에 적용됩니다.</p>
       <div class="form-actions"><button type="button" id="cancel-edit" class="text-button" hidden>수정 취소</button><button class="primary" id="event-submit">일정 추가</button></div>
     </form>
