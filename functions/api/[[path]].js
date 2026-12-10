@@ -2,6 +2,7 @@ const encoder = new TextEncoder();
 const DAY = 86400000;
 const SESSION_TIME = 30 * DAY;
 const KINDS = new Set(["morning", "day", "night", "off", "vacation"]);
+const KIND_LABELS = new Set(["모닝", "데이", "나이트", "휴무", "휴가"]);
 const EVENT_COLORS = new Set(["blue", "pink", "green", "orange", "purple", "gray"]);
 
 function response(data, status = 200, headers = {}) {
@@ -141,6 +142,20 @@ export async function onRequest({ request, env }) {
     if (!user) return fail("로그인이 필요합니다.", 401);
 
     if (method === "GET" && path === "/api/me") return response({ user });
+    if (path === "/api/shift-types" && method === "GET") {
+      const types = await db.prepare("SELECT id, name FROM custom_shift_types WHERE user_id = ? ORDER BY created_at, id")
+        .bind(user.id).all();
+      return response({ types: types.results });
+    }
+    if (path === "/api/shift-types" && method === "POST") {
+      const body = await readBody(request);
+      const name = typeof body?.name === "string" ? body.name.trim() : "";
+      if (!name || name.length > 20 || KIND_LABELS.has(name)) return fail("기본 근무와 다른 이름을 1~20자로 입력해 주세요.");
+      const result = await db.prepare("INSERT INTO custom_shift_types (id, user_id, name, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, name) DO NOTHING")
+        .bind(crypto.randomUUID(), user.id, name, Date.now()).run();
+      if (!result.meta.changes) return fail("이미 추가한 근무 이름입니다.", 409);
+      return response({ ok: true }, 201);
+    }
     if (method === "POST" && path === "/api/logout") {
       const token = request.headers.get("Cookie")?.match(/(?:^|;\s*)session=([a-f0-9]{64})(?:;|$)/)?.[1];
       await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await digest(token)).run();
@@ -192,7 +207,7 @@ export async function onRequest({ request, env }) {
       const members = await db.prepare(
         "SELECT users.id, users.name FROM memberships JOIN users ON users.id = memberships.user_id WHERE memberships.group_id = ? ORDER BY memberships.joined_at, users.id",
       ).bind(groupId).all();
-      const shifts = await db.prepare("SELECT s.user_id, s.date, s.kind FROM personal_shifts AS s JOIN memberships AS m ON m.user_id = s.user_id WHERE m.group_id = ? AND s.date >= ? AND s.date <= ?")
+      const shifts = await db.prepare("SELECT s.user_id, s.date, s.kind, s.custom_type_id, t.name AS custom_name FROM personal_shifts AS s JOIN memberships AS m ON m.user_id = s.user_id LEFT JOIN custom_shift_types AS t ON t.id = s.custom_type_id AND t.user_id = s.user_id WHERE m.group_id = ? AND s.date >= ? AND s.date <= ?")
         .bind(groupId, `${month}-01`, `${month}-31`).all();
       const events = await db.prepare("SELECT e.id, e.user_id, e.date, e.end_date, e.color, e.title, e.time, e.memo FROM personal_events AS e JOIN memberships AS m ON m.user_id = e.user_id WHERE m.group_id = ? AND e.date <= ? AND e.end_date >= ? ORDER BY e.date, e.time, e.created_at, e.id")
         .bind(groupId, `${month}-31`, `${month}-01`).all();
@@ -201,11 +216,17 @@ export async function onRequest({ request, env }) {
     if (resource === "shifts" && method === "POST") {
       const body = await readBody(request);
       if (!Array.isArray(body?.dates) || body.dates.length < 1 || body.dates.length > 100 || !body.dates.every(validDate)) return fail("날짜를 1~100개 선택해 주세요.");
-      if (body.kind !== null && !KINDS.has(body.kind)) return fail("근무 종류를 선택해 주세요.");
+      const customTypeId = body.customTypeId ?? null;
+      if (customTypeId !== null) {
+        if (typeof customTypeId !== "string" || body.kind !== null ||
+          !(await db.prepare("SELECT 1 FROM custom_shift_types WHERE id = ? AND user_id = ?").bind(customTypeId, user.id).first())) {
+          return fail("내가 추가한 근무 종류를 선택해 주세요.");
+        }
+      } else if (body.kind !== null && !KINDS.has(body.kind)) return fail("근무 종류를 선택해 주세요.");
       const dates = [...new Set(body.dates)];
-      const statements = dates.map((date) => body.kind === null
+      const statements = dates.map((date) => body.kind === null && customTypeId === null
         ? db.prepare("DELETE FROM personal_shifts WHERE user_id = ? AND date = ?").bind(user.id, date)
-        : db.prepare("INSERT INTO personal_shifts (user_id, date, kind) VALUES (?, ?, ?) ON CONFLICT(user_id, date) DO UPDATE SET kind = excluded.kind").bind(user.id, date, body.kind));
+        : db.prepare("INSERT INTO personal_shifts (user_id, date, kind, custom_type_id) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, date) DO UPDATE SET kind = excluded.kind, custom_type_id = excluded.custom_type_id").bind(user.id, date, customTypeId ? "off" : body.kind, customTypeId));
       await db.batch(statements);
       return response({ ok: true });
     }
