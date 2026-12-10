@@ -84,3 +84,14 @@ test("선택한 일정 색상을 표시하고 다른 색상의 연속 일정은 
   assert.equal(bars[1].style.gridColumn, "3 / 5");
   assert.match(bars[2].style.backgroundColor, /^hsl\(/);
 });
+
+test("일정 수정 시 저장된 색상과 작성자 색상을 선택한다", () => {
+  const source = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const renderSource = source.slice(0, source.indexOf("function renderSharingList()"));
+  const inputs = [{ value: "blue", checked: true }, { value: "pink", checked: false }, { value: "", checked: false }];
+  const select = runInNewContext(`${renderSource}\nselectEventColor`, {});
+  select(inputs, "pink");
+  assert.deepEqual(inputs.map((input) => input.checked), [false, true, false]);
+  select(inputs, null);
+  assert.deepEqual(inputs.map((input) => input.checked), [false, false, true]);
+});

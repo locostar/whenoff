@@ -93,15 +93,18 @@
       <label>시작일<input name="date" type="date" required></label>
       <label>종료일<input name="endDate" type="date" required></label>
       <label>일정 제목<input name="title" maxlength="100" required placeholder="어떤 일정이 있나요?"></label>
-      <label>일정 색상<select name="displayColor">
-        <option value="blue" selected>파랑</option>
-        <option value="pink">분홍</option>
-        <option value="green">초록</option>
-        <option value="orange">주황</option>
-        <option value="purple">보라</option>
-        <option value="gray">회색</option>
-        <option value="">작성자 색상</option>
-      </select></label>
+      <fieldset class="event-color-picker">
+        <legend>일정 색상</legend>
+        <div class="event-color-options">
+          <label title="파랑"><input type="radio" name="displayColor" value="blue" aria-label="파랑" checked><span></span></label>
+          <label title="분홍"><input type="radio" name="displayColor" value="pink" aria-label="분홍"><span></span></label>
+          <label title="초록"><input type="radio" name="displayColor" value="green" aria-label="초록"><span></span></label>
+          <label title="주황"><input type="radio" name="displayColor" value="orange" aria-label="주황"><span></span></label>
+          <label title="보라"><input type="radio" name="displayColor" value="purple" aria-label="보라"><span></span></label>
+          <label title="회색"><input type="radio" name="displayColor" value="gray" aria-label="회색"><span></span></label>
+          <label title="작성자 색상"><input type="radio" name="displayColor" value="" aria-label="작성자 색상"><span></span></label>
+        </div>
+      </fieldset>
       <input type="hidden" name="color" value="blue">
       <input type="hidden" name="time">
       <input type="hidden" name="memo">

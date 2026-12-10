@@ -93,6 +93,10 @@ function eventColor(userId, displayColor) {
   return displayColor ? eventColors[displayColor] : memberColors(userId);
 }
 
+function selectEventColor(inputs, color) {
+  for (const input of inputs) input.checked = input.value === (color || "");
+}
+
 function moveDate(value, offset) {
   const [year, month, day] = value.split("-").map(Number);
   return localDate(new Date(year, month - 1, day + offset));
@@ -297,6 +301,11 @@ $("#sharing-manage").addEventListener("click", () => {
 function resetEventForm() {
   const form = $("#event-form");
   form.reset();
+  for (const input of form.elements.displayColor) {
+    const [background, foreground] = eventColor(state.user.id, input.value);
+    input.nextElementSibling.style.backgroundColor = background;
+    input.nextElementSibling.style.color = foreground;
+  }
   form.elements.id.value = "";
   form.elements.date.value = state.selectedDate;
   form.elements.endDate.value = state.selectedDate;
@@ -357,7 +366,7 @@ function renderDay() {
         form.elements.date.value = event.date;
         form.elements.endDate.value = event.end_date;
         form.elements.color.value = event.color;
-        form.elements.displayColor.value = event.display_color || "";
+        selectEventColor(form.elements.displayColor, event.display_color);
         form.elements.title.value = event.title;
         form.elements.time.value = event.time || "";
         form.elements.memo.value = event.memo || "";
