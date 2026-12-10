@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+
+class Node {
+  constructor(tag = "") {
+    this.tag = tag;
+    this.children = [];
+    this.attributes = {};
+    this.style = { setProperty(name, value) { this[name] = value; } };
+    this.classList = { toggle() {} };
+  }
+  append(...children) { this.children.push(...children); }
+  replaceChildren(...children) { this.children = children; }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  addEventListener() {}
+}
+
+test("달력은 월요일부터 날짜와 여러 날의 일정을 배치한다", () => {
+  const html = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /class="weekdays"><span>월<\/span><span>화<\/span><span>수<\/span><span>목<\/span><span>금<\/span><span>토<\/span><span>일<\/span>/);
+
+  const source = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const renderSource = source.slice(0, source.indexOf("function renderSharingList()"));
+  const elements = Object.fromEntries(["#month-title", "#members", "#sharing-dialog", "#calendar", "#shift-entry"].map((id) => [id, new Node()]));
+  elements["#shift-entry"].hidden = true;
+  const document = {
+    querySelector: (selector) => elements[selector],
+    createElement: (tag) => new Node(tag),
+    createTextNode: (text) => ({ textContent: text }),
+  };
+  for (const [year, month] of [[2026, 11], [2026, 12], [2027, 2], [2024, 2], [2027, 5]]) {
+    runInNewContext(`${renderSource}
+      state.user = { id: "user", name: "사용자" };
+      state.members = [state.user];
+      state.month = new Date(${year}, ${month - 1}, 1);
+      state.events = [{ user_id: "user", date: "2026-11-01", end_date: "2026-11-03", title: "일정" }];
+      renderCalendar();`, { document });
+    const weeks = elements["#calendar"].children;
+    const cells = weeks.flatMap((week) => week.children.filter((child) => child.className?.includes("day")));
+    const days = new Date(year, month, 0).getDate();
+    const offset = (new Date(year, month - 1, 1).getDay() + 6) % 7;
+    assert.equal(cells.length, Math.ceil((offset + days) / 7) * 7);
+    for (let day = 1; day <= days; day++) {
+      const date = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      assert.equal(cells[offset + day - 1].attributes["aria-label"]?.slice(0, 10), date);
+      assert.equal((offset + day - 1) % 7, (new Date(year, month - 1, day).getDay() + 6) % 7);
+    }
+    if (year === 2026 && month === 11) {
+      const firstBar = weeks[0].children.at(-1).children[0];
+      const secondBar = weeks[1].children.at(-1).children[0];
+      assert.equal(firstBar.style.gridColumn, "7 / 8");
+      assert.equal(secondBar.style.gridColumn, "1 / 3");
+    }
+  }
+});

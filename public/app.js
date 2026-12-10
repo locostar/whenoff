@@ -148,7 +148,7 @@ function renderCalendar() {
 
   const calendar = $("#calendar");
   calendar.replaceChildren();
-  const firstDay = new Date(state.month.getFullYear(), state.month.getMonth(), 1).getDay();
+  const firstDay = (new Date(state.month.getFullYear(), state.month.getMonth(), 1).getDay() + 6) % 7;
   const days = new Date(state.month.getFullYear(), state.month.getMonth() + 1, 0).getDate();
   const cellCount = Math.ceil((firstDay + days) / 7) * 7;
   const today = localDate(new Date());
