@@ -5,6 +5,11 @@ const shiftColors = {
   night: ["#e6ddfa", "#563986"], off: ["#e5e9ef", "#465369"],
   vacation: ["#d9f3df", "#235f38"], custom: ["#ffe1e7", "#83364a"],
 };
+const eventColors = {
+  blue: ["#d9edff", "#17537d"], pink: ["#ffe1e7", "#83364a"],
+  green: ["#d9f3df", "#235f38"], orange: ["#fff0c2", "#785100"],
+  purple: ["#e6ddfa", "#563986"], gray: ["#e5e9ef", "#465369"],
+};
 const state = {
   user: null, groups: [], groupId: "", members: [], shifts: [], events: [], customTypes: [],
   month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
@@ -82,6 +87,10 @@ function memberColors(userId) {
   const index = Math.max(0, state.members.findIndex((member) => member.id === userId));
   const hue = Math.round((index * 137.508 + 250) % 360);
   return [`hsl(${hue} 75% 90%)`, `hsl(${hue} 60% 25%)`];
+}
+
+function eventColor(userId, displayColor) {
+  return displayColor ? eventColors[displayColor] : memberColors(userId);
 }
 
 function moveDate(value, offset) {
@@ -170,14 +179,14 @@ function renderCalendar() {
     }
     for (const event of state.events.filter((event) => visibleOwner(event.user_id))) {
       const columns = dates.map((date, index) => date && event.date <= date && date <= event.end_date ? index : -1).filter((index) => index >= 0);
-      if (columns.length) segments.push({ userId: event.user_id, text: event.title, start: columns[0], end: columns[columns.length - 1], event: true });
+      if (columns.length) segments.push({ userId: event.user_id, text: event.title, color: event.display_color, start: columns[0], end: columns[columns.length - 1], event: true });
     }
     for (let i = 0; i < segments.length; i++) {
       if (!segments[i].event) continue;
       for (let j = i + 1; j < segments.length; j++) {
         const a = segments[i];
         const b = segments[j];
-        if (b.event && a.userId === b.userId && a.text === b.text && (a.end + 1 === b.start || b.end + 1 === a.start)) {
+        if (b.event && a.userId === b.userId && a.text === b.text && a.color === b.color && (a.end + 1 === b.start || b.end + 1 === a.start)) {
           a.start = Math.min(a.start, b.start);
           a.end = Math.max(a.end, b.end);
           segments.splice(j, 1);
@@ -234,7 +243,7 @@ function renderCalendar() {
       const bar = element("span", "week-bar");
       bar.append(element("span", "week-bar-label", segment.text));
       if (!segment.event && segment.userId !== state.user.id) bar.append(element("span", "week-bar-owner", memberName(segment.userId)));
-      const [background, foreground] = memberColors(segment.userId);
+      const [background, foreground] = segment.event ? eventColor(segment.userId, segment.color) : memberColors(segment.userId);
       bar.style.backgroundColor = background;
       bar.style.color = foreground;
       if (!segment.event) colorShift(bar, segment.colorKind, segment.customTypeId);
@@ -333,7 +342,7 @@ function renderDay() {
   if (!events.length) list.append(element("p", "empty-events", "등록된 일정이 없어요."));
   for (const event of events) {
     const item = element("div", "event-item");
-    const [background, foreground] = memberColors(event.user_id);
+    const [background, foreground] = eventColor(event.user_id, event.display_color);
     item.style.backgroundColor = background;
     item.style.color = foreground;
     item.append(element("strong", "", event.title));
@@ -348,6 +357,7 @@ function renderDay() {
         form.elements.date.value = event.date;
         form.elements.endDate.value = event.end_date;
         form.elements.color.value = event.color;
+        form.elements.displayColor.value = event.display_color || "";
         form.elements.title.value = event.title;
         form.elements.time.value = event.time || "";
         form.elements.memo.value = event.memo || "";
@@ -682,7 +692,7 @@ $("#event-form").addEventListener("submit", handle(async (event) => {
   try {
     await api(`/groups/${state.groupId}/events`, {
       method: id ? "PUT" : "POST",
-      body: { id, date: form.elements.date.value, endDate: form.elements.endDate.value, color: form.elements.color.value, title: form.elements.title.value, time: form.elements.time.value, memo: form.elements.memo.value },
+      body: { id, date: form.elements.date.value, endDate: form.elements.endDate.value, color: form.elements.color.value, displayColor: form.elements.displayColor.value || null, title: form.elements.title.value, time: form.elements.time.value, memo: form.elements.memo.value },
     });
     state.selectedDate = form.elements.date.value;
     const [year, month] = state.selectedDate.split("-").map(Number);

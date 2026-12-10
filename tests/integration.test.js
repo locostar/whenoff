@@ -132,6 +132,21 @@ test("가입, 공유, 근무와 일정의 접근 권한", { skip: !base }, async
   const november = await request(calendar, { cookie: bob.cookie });
   const december = await request(`/groups/${groupId}/calendar?month=2026-12`, { cookie: bob.cookie });
   assert.deepEqual([november.data.events[0].date, december.data.events[0].end_date, december.data.events[0].color], ["2026-11-29", "2026-12-02", "pink"]);
+  assert.equal(december.data.events[0].display_color, null);
+  for (const displayColor of ["blue", "pink", "green", "orange", "purple", "gray"]) {
+    assert.equal((await request(events, { method: "PUT", cookie: alice.cookie, body: { id: range.data.id, date: "2026-11-29", endDate: "2026-12-02", color: "pink", displayColor, title: "여행" } })).status, 200);
+    const sharedRange = (await request("/calendar?month=2026-12", { cookie: bob.cookie })).data.events.find((item) => item.id === range.data.id);
+    assert.equal(sharedRange.display_color, displayColor);
+  }
+  assert.equal((await request(events, { method: "PUT", cookie: alice.cookie, body: { id: range.data.id, date: "2026-11-29", endDate: "2026-12-02", title: "여행" } })).status, 200);
+  assert.equal((await request(`/groups/${groupId}/calendar?month=2026-12`, { cookie: bob.cookie })).data.events[0].display_color, "gray");
+  assert.equal((await request(events, { method: "PUT", cookie: alice.cookie, body: { id: range.data.id, date: "2026-11-29", endDate: "2026-12-02", displayColor: null, title: "여행" } })).status, 200);
+  assert.equal((await request(`/groups/${groupId}/calendar?month=2026-12`, { cookie: bob.cookie })).data.events[0].display_color, null);
+  assert.equal((await request(events, { method: "POST", cookie: alice.cookie, body: { date: "2026-11-29", displayColor: "invalid", title: "잘못된 색상" } })).status, 400);
+  const colored = await request(events, { method: "POST", cookie: alice.cookie, body: { date: "2026-12-05", displayColor: "purple", title: "색상 일정" } });
+  assert.equal(colored.status, 201);
+  assert.equal((await request("/calendar?month=2026-12", { cookie: bob.cookie })).data.events.find((item) => item.id === colored.data.id).display_color, "purple");
+  assert.equal((await request(events, { method: "DELETE", cookie: alice.cookie, body: { id: colored.data.id } })).status, 200);
   assert.equal((await request(events, { method: "POST", cookie: alice.cookie, body: { date: "2026-12-02", endDate: "2026-11-29", color: "blue", title: "잘못된 기간" } })).status, 400);
   assert.equal((await request(events, { method: "POST", cookie: alice.cookie, body: { date: "2026-12-02", endDate: "2026-12-02", color: "invalid", title: "잘못된 색상" } })).status, 400);
   assert.equal((await request(events, { method: "PUT", cookie: bob.cookie, body: { id: range.data.id, date: "2026-11-29", endDate: "2026-12-03", color: "green", title: "변경" } })).status, 404);

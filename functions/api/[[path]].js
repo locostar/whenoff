@@ -160,7 +160,7 @@ export async function onRequest({ request, env }) {
       const members = await db.prepare(`SELECT id, name FROM users WHERE id IN (${visibleUsers}) ORDER BY id`).bind(user.id).all();
       const shifts = await db.prepare(`SELECT s.user_id, s.date, s.kind, s.custom_type_id, t.name AS custom_name FROM personal_shifts AS s LEFT JOIN custom_shift_types AS t ON t.id = s.custom_type_id AND t.user_id = s.user_id WHERE s.user_id IN (${visibleUsers}) AND s.date >= ? AND s.date <= ?`)
         .bind(user.id, `${month}-01`, `${month}-31`).all();
-      const events = await db.prepare(`SELECT e.id, e.user_id, e.date, e.end_date, e.color, e.title, e.time, e.memo FROM personal_events AS e WHERE e.user_id IN (${visibleUsers}) AND e.date <= ? AND e.end_date >= ? ORDER BY e.date, e.time, e.created_at, e.id`)
+      const events = await db.prepare(`SELECT e.id, e.user_id, e.date, e.end_date, e.color, e.display_color, e.title, e.time, e.memo FROM personal_events AS e WHERE e.user_id IN (${visibleUsers}) AND e.date <= ? AND e.end_date >= ? ORDER BY e.date, e.time, e.created_at, e.id`)
         .bind(user.id, `${month}-31`, `${month}-01`).all();
       return response({ members: members.results, shifts: shifts.results, events: events.results });
     }
@@ -266,7 +266,7 @@ export async function onRequest({ request, env }) {
       ).bind(groupId, user.id, user.id).all();
       const shifts = await db.prepare(`SELECT s.user_id, s.date, s.kind, s.custom_type_id, t.name AS custom_name FROM personal_shifts AS s JOIN memberships AS m ON m.user_id = s.user_id LEFT JOIN custom_shift_types AS t ON t.id = s.custom_type_id AND t.user_id = s.user_id WHERE m.group_id = ? AND ${notRevoked("?", "s.user_id")} AND s.date >= ? AND s.date <= ?`)
         .bind(groupId, user.id, user.id, `${month}-01`, `${month}-31`).all();
-      const events = await db.prepare(`SELECT e.id, e.user_id, e.date, e.end_date, e.color, e.title, e.time, e.memo FROM personal_events AS e JOIN memberships AS m ON m.user_id = e.user_id WHERE m.group_id = ? AND ${notRevoked("?", "e.user_id")} AND e.date <= ? AND e.end_date >= ? ORDER BY e.date, e.time, e.created_at, e.id`)
+      const events = await db.prepare(`SELECT e.id, e.user_id, e.date, e.end_date, e.color, e.display_color, e.title, e.time, e.memo FROM personal_events AS e JOIN memberships AS m ON m.user_id = e.user_id WHERE m.group_id = ? AND ${notRevoked("?", "e.user_id")} AND e.date <= ? AND e.end_date >= ? ORDER BY e.date, e.time, e.created_at, e.id`)
         .bind(groupId, user.id, user.id, `${month}-31`, `${month}-01`).all();
       return response({ members: members.results, shifts: shifts.results, events: events.results });
     }
@@ -300,19 +300,20 @@ export async function onRequest({ request, env }) {
       const memo = typeof body?.memo === "string" ? body.memo.trim() : "";
       const endDate = body?.endDate === undefined ? body?.date : body.endDate;
       const color = body?.color === undefined ? "blue" : body.color;
-      if (!validDate(body?.date) || !validDate(endDate) || endDate < body.date || !EVENT_COLORS.has(color) || !title || title.length > 100 || memo.length > 1000 || (time !== null && (typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)))) {
+      const displayColor = body?.displayColor;
+      if (!validDate(body?.date) || !validDate(endDate) || endDate < body.date || !EVENT_COLORS.has(color) || (displayColor !== undefined && displayColor !== null && !EVENT_COLORS.has(displayColor)) || !title || title.length > 100 || memo.length > 1000 || (time !== null && (typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)))) {
         return fail("시작일, 종료일, 색상, 제목, 시간 또는 메모를 확인해 주세요.");
       }
       if (method === "PUT") {
         if (typeof body.id !== "string") return fail("일정을 선택해 주세요.");
-        const result = await db.prepare("UPDATE personal_events SET date = ?, end_date = ?, color = ?, title = ?, time = ?, memo = ? WHERE id = ? AND user_id = ?")
-          .bind(body.date, endDate, color, title, time, memo || null, body.id, user.id).run();
+        const result = await db.prepare("UPDATE personal_events SET date = ?, end_date = ?, color = ?, display_color = CASE WHEN ? THEN ? ELSE display_color END, title = ?, time = ?, memo = ? WHERE id = ? AND user_id = ?")
+          .bind(body.date, endDate, color, displayColor !== undefined ? 1 : 0, displayColor ?? null, title, time, memo || null, body.id, user.id).run();
         if (!result.meta.changes) return fail("일정을 찾을 수 없거나 수정 권한이 없습니다.", 404);
         return response({ ok: true });
       }
       const id = crypto.randomUUID();
-      await db.prepare("INSERT INTO personal_events (id, user_id, date, end_date, color, title, time, memo, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(id, user.id, body.date, endDate, color, title, time, memo || null, Date.now()).run();
+      await db.prepare("INSERT INTO personal_events (id, user_id, date, end_date, color, display_color, title, time, memo, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, user.id, body.date, endDate, color, displayColor ?? null, title, time, memo || null, Date.now()).run();
       return response({ id }, 201);
     }
     if (resource === "events" && method === "DELETE") {

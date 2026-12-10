@@ -55,3 +55,32 @@ test("달력은 월요일부터 날짜와 여러 날의 일정을 배치한다",
     }
   }
 });
+
+test("선택한 일정 색상을 표시하고 다른 색상의 연속 일정은 합치지 않는다", () => {
+  const source = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const renderSource = source.slice(0, source.indexOf("function renderSharingList()"));
+  const elements = Object.fromEntries(["#month-title", "#members", "#sharing-dialog", "#calendar", "#shift-entry"].map((id) => [id, new Node()]));
+  elements["#shift-entry"].hidden = true;
+  const document = {
+    querySelector: (selector) => elements[selector],
+    createElement: (tag) => new Node(tag),
+    createTextNode: (text) => ({ textContent: text }),
+  };
+  runInNewContext(`${renderSource}
+    state.user = { id: "user", name: "사용자" };
+    state.members = [state.user];
+    state.month = new Date(2026, 11, 1);
+    state.events = [
+      { user_id: "user", date: "2026-12-01", end_date: "2026-12-01", title: "일정", display_color: "blue" },
+      { user_id: "user", date: "2026-12-02", end_date: "2026-12-02", title: "일정", display_color: "pink" },
+      { user_id: "user", date: "2026-12-03", end_date: "2026-12-03", title: "일정", display_color: "pink" },
+      { user_id: "user", date: "2026-12-04", end_date: "2026-12-04", title: "기존", display_color: null },
+    ];
+    renderCalendar();`, { document });
+  const bars = elements["#calendar"].children[0].children.at(-1).children;
+  assert.equal(bars.length, 3);
+  assert.equal(bars[0].style.backgroundColor, "#d9edff");
+  assert.equal(bars[1].style.backgroundColor, "#ffe1e7");
+  assert.equal(bars[1].style.gridColumn, "3 / 5");
+  assert.match(bars[2].style.backgroundColor, /^hsl\(/);
+});
