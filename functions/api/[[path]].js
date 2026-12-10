@@ -65,6 +65,10 @@ async function isMember(db, groupId, userId) {
   return !!(await db.prepare("SELECT 1 FROM memberships WHERE group_id = ? AND user_id = ?").bind(groupId, userId).first());
 }
 
+function notRevoked(viewer, peer) {
+  return `NOT EXISTS (SELECT 1 FROM sharing_revocations AS revoked WHERE revoked.user_low = MIN(${viewer}, ${peer}) AND revoked.user_high = MAX(${viewer}, ${peer}))`;
+}
+
 async function readBody(request) {
   if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")) return null;
   try {
@@ -145,13 +149,24 @@ export async function onRequest({ request, env }) {
     if (method === "GET" && path === "/api/calendar") {
       const month = url.searchParams.get("month");
       if (!month || !/^\d{4}-\d{2}$/.test(month) || !validDate(`${month}-01`)) return fail("올바른 월을 선택해 주세요.");
-      const visibleUsers = "SELECT DISTINCT peer.user_id FROM memberships AS mine JOIN memberships AS peer ON peer.group_id = mine.group_id WHERE mine.user_id = ?";
+      const visibleUsers = `SELECT DISTINCT peer.user_id FROM memberships AS mine JOIN memberships AS peer ON peer.group_id = mine.group_id WHERE mine.user_id = ? AND ${notRevoked("mine.user_id", "peer.user_id")}`;
       const members = await db.prepare(`SELECT id, name FROM users WHERE id IN (${visibleUsers}) ORDER BY id`).bind(user.id).all();
       const shifts = await db.prepare(`SELECT s.user_id, s.date, s.kind, s.custom_type_id, t.name AS custom_name FROM personal_shifts AS s LEFT JOIN custom_shift_types AS t ON t.id = s.custom_type_id AND t.user_id = s.user_id WHERE s.user_id IN (${visibleUsers}) AND s.date >= ? AND s.date <= ?`)
         .bind(user.id, `${month}-01`, `${month}-31`).all();
       const events = await db.prepare(`SELECT e.id, e.user_id, e.date, e.end_date, e.color, e.title, e.time, e.memo FROM personal_events AS e WHERE e.user_id IN (${visibleUsers}) AND e.date <= ? AND e.end_date >= ? ORDER BY e.date, e.time, e.created_at, e.id`)
         .bind(user.id, `${month}-31`, `${month}-01`).all();
       return response({ members: members.results, shifts: shifts.results, events: events.results });
+    }
+    if (path === "/api/sharing" && method === "DELETE") {
+      const body = await readBody(request);
+      if (typeof body?.userId !== "string" || !/^[0-9a-f-]{36}$/.test(body.userId) || body.userId === user.id) return fail("공유를 해제할 상대를 선택해 주세요.");
+      const [low, high] = [user.id, body.userId].sort();
+      const result = await db.prepare(`INSERT INTO sharing_revocations (user_low, user_high, revoked_at)
+        SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM memberships AS a JOIN memberships AS b ON a.group_id = b.group_id WHERE a.user_id = ? AND b.user_id = ?)
+        ON CONFLICT(user_low, user_high) DO NOTHING`)
+        .bind(low, high, Date.now(), user.id, body.userId).run();
+      if (!result.meta.changes) return fail("공유 중인 사람을 찾을 수 없습니다.", 404);
+      return response({ ok: true });
     }
     if (path === "/api/shift-types" && method === "GET") {
       const types = await db.prepare("SELECT id, name FROM custom_shift_types WHERE user_id = ? AND archived_at IS NULL ORDER BY created_at, id")
@@ -182,7 +197,7 @@ export async function onRequest({ request, env }) {
     }
     if (method === "GET" && path === "/api/groups") {
       const groups = await db.prepare(
-        "SELECT groups.id, groups.name, (SELECT group_concat(name, ', ') FROM (SELECT users.name FROM memberships AS members JOIN users ON users.id = members.user_id WHERE members.group_id = groups.id ORDER BY members.joined_at, users.id)) AS member_names FROM groups JOIN memberships ON memberships.group_id = groups.id WHERE memberships.user_id = ? ORDER BY memberships.joined_at, groups.id",
+        `SELECT groups.id, groups.name, (SELECT group_concat(name, ', ') FROM (SELECT users.name FROM memberships AS members JOIN users ON users.id = members.user_id WHERE members.group_id = groups.id AND ${notRevoked("memberships.user_id", "members.user_id")} ORDER BY members.joined_at, users.id)) AS member_names FROM groups JOIN memberships ON memberships.group_id = groups.id WHERE memberships.user_id = ? ORDER BY memberships.joined_at, groups.id`,
       ).bind(user.id).all();
       return response({ groups: groups.results });
     }
@@ -201,10 +216,17 @@ export async function onRequest({ request, env }) {
     if (method === "POST" && path === "/api/join") {
       const body = await readBody(request);
       if (typeof body?.token !== "string" || !/^[a-f0-9]{64}$/.test(body.token)) return fail("초대 링크가 올바르지 않습니다.");
-      const invitation = await db.prepare("SELECT group_id, created_by FROM invitations WHERE token_hash = ? AND expires_at > ?")
+      const invitation = await db.prepare("SELECT group_id, created_by, expires_at FROM invitations WHERE token_hash = ? AND expires_at > ?")
         .bind(await digest(body.token), Date.now()).first();
       if (!invitation) return fail("초대 링크가 만료되었거나 올바르지 않습니다.", 404);
       if (invitation.created_by === user.id) return fail("본인이 만든 초대 링크입니다.");
+      const [low, high] = [invitation.created_by, user.id].sort();
+      const revoked = await db.prepare("SELECT revoked_at FROM sharing_revocations WHERE user_low = ? AND user_high = ?").bind(low, high).first();
+      if (revoked) {
+        const result = await db.prepare("DELETE FROM sharing_revocations WHERE user_low = ? AND user_high = ? AND revoked_at < ?")
+          .bind(low, high, invitation.expires_at - 7 * DAY).run();
+        if (!result.meta.changes) return fail("공유 해제 전의 초대 링크입니다. 새로운 초대 링크가 필요합니다.", 403);
+      }
       const existing = await db.prepare("SELECT a.group_id FROM memberships AS a JOIN memberships AS b ON a.group_id = b.group_id WHERE a.user_id = ? AND b.user_id = ? LIMIT 1")
         .bind(invitation.created_by, user.id).first();
       if (existing) return response({ groupId: existing.group_id });
@@ -233,12 +255,12 @@ export async function onRequest({ request, env }) {
       const month = url.searchParams.get("month");
       if (!month || !/^\d{4}-\d{2}$/.test(month) || !validDate(`${month}-01`)) return fail("올바른 월을 선택해 주세요.");
       const members = await db.prepare(
-        "SELECT users.id, users.name FROM memberships JOIN users ON users.id = memberships.user_id WHERE memberships.group_id = ? ORDER BY memberships.joined_at, users.id",
-      ).bind(groupId).all();
-      const shifts = await db.prepare("SELECT s.user_id, s.date, s.kind, s.custom_type_id, t.name AS custom_name FROM personal_shifts AS s JOIN memberships AS m ON m.user_id = s.user_id LEFT JOIN custom_shift_types AS t ON t.id = s.custom_type_id AND t.user_id = s.user_id WHERE m.group_id = ? AND s.date >= ? AND s.date <= ?")
-        .bind(groupId, `${month}-01`, `${month}-31`).all();
-      const events = await db.prepare("SELECT e.id, e.user_id, e.date, e.end_date, e.color, e.title, e.time, e.memo FROM personal_events AS e JOIN memberships AS m ON m.user_id = e.user_id WHERE m.group_id = ? AND e.date <= ? AND e.end_date >= ? ORDER BY e.date, e.time, e.created_at, e.id")
-        .bind(groupId, `${month}-31`, `${month}-01`).all();
+        `SELECT users.id, users.name FROM memberships JOIN users ON users.id = memberships.user_id WHERE memberships.group_id = ? AND ${notRevoked("?", "memberships.user_id")} ORDER BY memberships.joined_at, users.id`,
+      ).bind(groupId, user.id, user.id).all();
+      const shifts = await db.prepare(`SELECT s.user_id, s.date, s.kind, s.custom_type_id, t.name AS custom_name FROM personal_shifts AS s JOIN memberships AS m ON m.user_id = s.user_id LEFT JOIN custom_shift_types AS t ON t.id = s.custom_type_id AND t.user_id = s.user_id WHERE m.group_id = ? AND ${notRevoked("?", "s.user_id")} AND s.date >= ? AND s.date <= ?`)
+        .bind(groupId, user.id, user.id, `${month}-01`, `${month}-31`).all();
+      const events = await db.prepare(`SELECT e.id, e.user_id, e.date, e.end_date, e.color, e.title, e.time, e.memo FROM personal_events AS e JOIN memberships AS m ON m.user_id = e.user_id WHERE m.group_id = ? AND ${notRevoked("?", "e.user_id")} AND e.date <= ? AND e.end_date >= ? ORDER BY e.date, e.time, e.created_at, e.id`)
+        .bind(groupId, user.id, user.id, `${month}-31`, `${month}-01`).all();
       return response({ members: members.results, shifts: shifts.results, events: events.results });
     }
     if (resource === "shifts" && method === "POST") {

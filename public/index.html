@@ -43,7 +43,7 @@
           <div><p class="eyebrow">TOGETHER, EVERY DAY</p><h1>우리의 근무 달력 <span>✳</span></h1><p class="muted">서로의 하루를 확인하고, 함께할 시간을 찾아보세요.</p></div>
         </div>
         <div class="toolbar">
-          <div class="members-wrap"><span class="members-label">함께 보는 사람</span><div id="members" class="members" aria-label="그룹원과 달력 표시 번호"></div></div>
+          <div class="members-wrap"><span class="members-label">함께 보는 사람</span><div id="members" class="members" aria-label="그룹원과 달력 표시 번호"></div><button id="sharing-manage" type="button" class="text-button">공유 관리</button></div>
           <div class="calendar-views" role="group" aria-label="달력 보기">
             <button type="button" id="view-mine" aria-pressed="false">내 것만 보기</button>
             <button type="button" id="view-all" aria-pressed="true">함께 보기</button>
@@ -73,7 +73,7 @@
           </section>
           <div class="calendar-footer"><span>근무 색상은 종류를 나타내며, 이름으로 사람을 구분해요. M 모닝 · D 데이 · N 나이트 · DO 휴무</span></div>
         </section>
-        <p class="privacy-note">🔒 내 근무와 일정은 내가 참여한 모든 그룹의 사람들에게 보입니다.</p>
+        <p class="privacy-note">🔒 내 근무와 일정은 공유 중인 사람들에게 보입니다.</p>
       </div>
     </section>
     <p id="loading" class="loading">달력을 준비하고 있어요...</p>
@@ -110,6 +110,12 @@
     <button id="invite-use-account" class="primary wide" type="button">현재 계정으로 참여</button>
     <button id="invite-switch-account" class="outline wide dialog-done" type="button">다른 계정으로 로그인</button>
     <button id="invite-cancel" class="text-button wide" type="button">나중에 하기</button>
+  </dialog>
+  <dialog id="sharing-dialog" aria-labelledby="sharing-title">
+    <div class="dialog-head"><h2 id="sharing-title">공유 관리</h2><button class="icon-button" data-close="sharing-dialog" aria-label="닫기">×</button></div>
+    <p class="muted">공유를 해제하면 서로의 근무와 일정이 보이지 않습니다. 각자의 데이터와 다른 사람과의 공유는 유지됩니다. 다시 공유하려면 새 초대가 필요합니다.</p>
+    <div id="sharing-list" class="event-list"></div>
+    <button type="button" class="outline wide dialog-done" data-close="sharing-dialog">닫기</button>
   </dialog>
   <dialog id="invite-dialog">
     <div class="dialog-head"><h2>함께 볼 사람 초대하기</h2><button class="icon-button" data-close="invite-dialog" aria-label="닫기">×</button></div>

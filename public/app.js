@@ -144,6 +144,7 @@ function renderCalendar() {
     item.append(number, document.createTextNode(member.name + (member.id === state.user.id ? " (나)" : "")));
     members.append(item);
   }
+  if ($("#sharing-dialog").open) renderSharingList();
 
   const calendar = $("#calendar");
   calendar.replaceChildren();
@@ -244,6 +245,42 @@ function renderCalendar() {
     calendar.append(week);
   }
 }
+
+function renderSharingList() {
+  const list = $("#sharing-list");
+  list.replaceChildren();
+  const members = state.members.filter((member) => member.id !== state.user.id);
+  if (!members.length) {
+    list.append(element("p", "empty-events", "공유 중인 사람이 없어요."));
+    return;
+  }
+  for (const member of members) {
+    const row = element("div", "sharing-row");
+    const number = memberNumber(member.id);
+    row.append(element("span", "", `${number} · ${member.name}`));
+    const button = element("button", "outline", "공유 해제");
+    button.type = "button";
+    button.setAttribute("aria-label", `${member.name} (${number}번) 공유 해제`);
+    button.addEventListener("click", handle(async () => {
+      if (!window.confirm(`${member.name} (${number}번)님과 공유를 해제할까요?\n서로의 근무와 일정이 보이지 않으며, 다시 공유하려면 새 초대가 필요합니다.`)) return;
+      button.disabled = true;
+      try {
+        await api("/sharing", { method: "DELETE", body: { userId: member.id } });
+        notice(`${member.name}님과 공유를 해제했어요.`);
+        await loadCalendar();
+      } finally {
+        button.disabled = false;
+      }
+    }));
+    row.append(button);
+    list.append(row);
+  }
+}
+
+$("#sharing-manage").addEventListener("click", () => {
+  renderSharingList();
+  $("#sharing-dialog").showModal();
+});
 
 function resetEventForm() {
   const form = $("#event-form");

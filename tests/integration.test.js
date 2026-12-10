@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 
 const base = process.env.TEST_BASE_URL;
 
@@ -164,6 +165,54 @@ test("가입, 공유, 근무와 일정의 접근 권한", { skip: !base }, async
   assert.equal(replaced.custom_type_id, null);
   assert.equal((await request(shifts, { method: "POST", cookie: alice.cookie, body: { dates: ["2026-11-27"], kind: null } })).status, 200);
   assert.equal((await request(calendar, { cookie: bob.cookie })).data.shifts.some((shift) => shift.custom_type_id === customTypeId), false);
+  const legacyDb = process.env.TEST_D1_PERSIST;
+  if (legacyDb) {
+    execFileSync("npx", ["wrangler", "d1", "execute", "whenoff", "--local", "--persist-to", legacyDb, "--command",
+      `INSERT INTO memberships (group_id, user_id, joined_at) VALUES ('${groupId}', '${outsider.data.user.id}', 1)`], { stdio: "pipe" });
+  }
+  const protectedEvent = await request(events, { method: "POST", cookie: alice.cookie, body: { date: "2026-11-25", title: "유지되는 일정" } });
+  assert.equal(protectedEvent.status, 201);
+  const beforeAlice = (await request("/calendar?month=2026-11", { cookie: alice.cookie })).data;
+  const beforeBob = (await request("/calendar?month=2026-11", { cookie: bob.cookie })).data;
+  const oldBobInvite = await request(`/groups/${bobPersonal}/invite`, { method: "POST", cookie: bob.cookie });
+  if (legacyDb) {
+    const outsiderInvite = await request(`/groups/${outsiderJoin.data.groupId}/invite`, { method: "POST", cookie: outsider.cookie });
+    assert.equal((await request("/join", { method: "POST", cookie: bob.cookie, body: { token: outsiderInvite.data.token } })).status, 200);
+  }
+  assert.equal((await request("/sharing", { method: "DELETE", body: { userId: bob.data.user.id } })).status, 401);
+  assert.equal((await request("/sharing", { method: "DELETE", cookie: alice.cookie, body: { userId: alice.data.user.id } })).status, 400);
+  assert.equal((await request("/sharing", { method: "DELETE", cookie: alice.cookie, body: { userId: bob.data.user.id }, origin: "https://evil.example" })).status, 403);
+  assert.equal((await request("/sharing", { method: "DELETE", cookie: alice.cookie, body: { userId: bob.data.user.id } })).status, 200);
+  assert.equal((await request("/sharing", { method: "DELETE", cookie: bob.cookie, body: { userId: alice.data.user.id } })).status, 404);
+  for (const [viewer, hidden] of [[alice, bob], [bob, alice]]) {
+    const data = (await request("/calendar?month=2026-11", { cookie: viewer.cookie })).data;
+    assert.equal(data.members.some((item) => item.id === hidden.data.user.id), false);
+    assert.equal(data.shifts.some((item) => item.user_id === hidden.data.user.id), false);
+    assert.equal(data.events.some((item) => item.user_id === hidden.data.user.id), false);
+    const legacy = (await request(calendar, { cookie: viewer.cookie })).data;
+    assert.equal(legacy.members.some((item) => item.id === hidden.data.user.id), false);
+    assert.equal(legacy.shifts.some((item) => item.user_id === hidden.data.user.id), false);
+    assert.equal(legacy.events.some((item) => item.user_id === hidden.data.user.id), false);
+    const listed = (await request("/groups", { cookie: viewer.cookie })).data.groups;
+    assert.equal(listed.find((group) => group.id === groupId).member_names.split(", ").includes(hidden.data.user.name), false);
+  }
+  const remaining = (await request("/calendar?month=2026-11", { cookie: outsider.cookie })).data;
+  assert.equal(remaining.members.some((item) => item.id === alice.data.user.id), true);
+  if (legacyDb) {
+    assert.equal(remaining.members.some((item) => item.id === bob.data.user.id), true);
+    assert.equal((await request(calendar, { cookie: alice.cookie })).data.members.some((item) => item.id === outsider.data.user.id), true);
+  }
+  assert.equal((await request("/join", { method: "POST", cookie: bob.cookie, body: { token: invite.data.token } })).status, 403);
+  assert.equal((await request("/join", { method: "POST", cookie: alice.cookie, body: { token: oldBobInvite.data.token } })).status, 403);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const freshInvite = await request(`/groups/${bobPersonal}/invite`, { method: "POST", cookie: bob.cookie });
+  assert.equal((await request("/join", { method: "POST", cookie: alice.cookie, body: { token: freshInvite.data.token } })).status, 200);
+  const restoredAlice = (await request("/calendar?month=2026-11", { cookie: alice.cookie })).data;
+  const restoredBob = (await request("/calendar?month=2026-11", { cookie: bob.cookie })).data;
+  assert.equal(restoredAlice.members.some((item) => item.id === bob.data.user.id), true);
+  assert.deepEqual(restoredAlice.shifts.filter((item) => item.user_id === alice.data.user.id), beforeAlice.shifts.filter((item) => item.user_id === alice.data.user.id));
+  assert.deepEqual(restoredBob.shifts.filter((item) => item.user_id === bob.data.user.id), beforeBob.shifts.filter((item) => item.user_id === bob.data.user.id));
+  assert.equal(restoredBob.events.some((item) => item.id === protectedEvent.data.id && item.title === "유지되는 일정"), true);
   assert.equal((await request("/logout", { method: "POST", cookie: bob.cookie })).status, 200);
   assert.equal((await request("/me", { cookie: bob.cookie })).status, 401);
 });
