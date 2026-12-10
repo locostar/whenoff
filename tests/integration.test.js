@@ -36,6 +36,8 @@ test("가입, 공유, 근무와 일정의 접근 권한", { skip: !base }, async
   assert.equal(invite.status, 201);
   assert.equal((await request("/join", { method: "POST", cookie: bob.cookie, body: { token: invite.data.token } })).status, 200);
   assert.equal((await request("/join", { method: "POST", cookie: bob.cookie, body: { token: "0".repeat(64) } })).status, 404);
+  const bobGroups = await request("/groups", { cookie: bob.cookie });
+  assert.equal(bobGroups.data.groups.find((group) => group.id === groupId).member_names, "alice, bob");
 
   const shifts = `/groups/${groupId}/shifts`;
   assert.equal((await request(shifts, { method: "POST", cookie: alice.cookie, body: { dates: ["2026-11-24", "2026-11-25"], kind: "morning" } })).status, 200);

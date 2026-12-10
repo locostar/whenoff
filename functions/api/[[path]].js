@@ -148,7 +148,7 @@ export async function onRequest({ request, env }) {
     }
     if (method === "GET" && path === "/api/groups") {
       const groups = await db.prepare(
-        "SELECT groups.id, groups.name FROM groups JOIN memberships ON memberships.group_id = groups.id WHERE memberships.user_id = ? ORDER BY memberships.joined_at, groups.id",
+        "SELECT groups.id, groups.name, (SELECT group_concat(name, ', ') FROM (SELECT users.name FROM memberships AS members JOIN users ON users.id = members.user_id WHERE members.group_id = groups.id ORDER BY members.joined_at, users.id)) AS member_names FROM groups JOIN memberships ON memberships.group_id = groups.id WHERE memberships.user_id = ? ORDER BY memberships.joined_at, groups.id",
       ).bind(user.id).all();
       return response({ groups: groups.results });
     }

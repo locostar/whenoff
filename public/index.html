@@ -43,7 +43,7 @@
         </div>
         <div class="toolbar">
           <div class="group-control"><label for="group-select">함께 보는 달력</label><select id="group-select"></select><button id="new-group" class="icon-button" title="새 그룹 만들기" aria-label="새 그룹 만들기">＋</button></div>
-          <div id="members" class="members"></div>
+          <div class="members-wrap"><span class="members-label">함께 보는 사람</span><div id="members" class="members" aria-label="그룹원과 달력 표시 번호"></div></div>
         </div>
         <section class="calendar-card">
           <div class="calendar-header">
@@ -57,7 +57,7 @@
           </div>
           <div class="weekdays"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
           <div id="calendar" class="calendar"></div>
-          <div class="calendar-footer"><span><i class="legend-dot"></i> 오늘</span><span>날짜를 눌러 근무와 일정을 입력하세요</span></div>
+          <div class="calendar-footer"><span><i class="legend-dot"></i> 오늘</span><span>번호는 위 그룹원, 색상은 근무 종류 또는 일정 색상이에요</span></div>
         </section>
         <p class="privacy-note">🔒 그룹에 참여한 사람만 달력을 볼 수 있어요.</p>
       </div>

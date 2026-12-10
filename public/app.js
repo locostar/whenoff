@@ -67,6 +67,15 @@ function memberName(userId) {
   return state.members.find((member) => member.id === userId)?.name || "그룹원";
 }
 
+function memberNumber(userId) {
+  const index = state.members.findIndex((member) => member.id === userId);
+  return index < 0 ? "?" : String(index + 1);
+}
+
+function selectedGroupKey() {
+  return `selectedGroup:${state.user.id}`;
+}
+
 function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -90,16 +99,18 @@ async function loadGroups(preferred) {
   const { groups } = await api("/groups");
   state.groups = groups;
   if (!groups.length) throw new Error("참여 중인 그룹이 없습니다.");
-  state.groupId = groups.some((group) => group.id === preferred) ? preferred : groups[0].id;
+  const selected = preferred || localStorage.getItem(selectedGroupKey());
+  state.groupId = groups.some((group) => group.id === selected) ? selected : groups[0].id;
   const select = $("#group-select");
   select.replaceChildren();
   for (const group of groups) {
-    const option = element("option", "", group.name);
+    const option = element("option", "", `${group.name} · ${group.member_names}`);
     option.value = group.id;
     select.append(option);
   }
   select.value = state.groupId;
   await loadCalendar();
+  localStorage.setItem(selectedGroupKey(), state.groupId);
 }
 
 async function loadCalendar() {
@@ -117,7 +128,8 @@ function renderCalendar() {
   const members = $("#members");
   members.replaceChildren();
   for (const member of state.members) {
-    const item = element("span", "member", member.name + (member.id === state.user.id ? " (나)" : ""));
+    const item = element("span", "member");
+    item.append(element("span", "member-number", memberNumber(member.id)), document.createTextNode(member.name + (member.id === state.user.id ? " (나)" : "")));
     members.append(item);
   }
 
@@ -146,14 +158,15 @@ function renderCalendar() {
       ...state.events.filter((event) => event.date <= date && event.end_date >= date).map((event) => ({ ...event, text: event.title, event: true })),
     ];
     button.setAttribute("aria-label", `${date}${date === today ? " 오늘" : ""}${items.length ? `, ${items.map((item) => `${memberName(item.user_id)} ${item.text}`).join(", ")}` : ""}`);
-    for (const item of items.slice(0, 3)) {
-      const chip = element("span", "chip", item.text);
+    for (const item of items) {
+      const chip = element("span", "chip");
+      chip.append(element("span", "chip-number", memberNumber(item.user_id)), element("span", "chip-text", item.text));
+      chip.title = `${memberName(item.user_id)} · ${item.text}`;
       const [background, foreground] = item.event ? eventColors[item.color] : shiftColors[item.kind];
       chip.style.setProperty("--chip-bg", background);
       chip.style.setProperty("--chip-color", foreground);
       button.append(chip);
     }
-    if (items.length > 3) button.append(element("span", "more", `+${items.length - 3}개 더`));
     button.addEventListener("click", () => {
       if (state.batch) {
         if (state.dates.has(date)) state.dates.delete(date);
@@ -312,6 +325,7 @@ $("#group-select").addEventListener("change", handle(async (event) => {
   state.batch = false;
   renderBatch();
   await loadCalendar();
+  localStorage.setItem(selectedGroupKey(), state.groupId);
 }));
 $("#new-group").addEventListener("click", () => $("#group-dialog").showModal());
 $("#group-form").addEventListener("submit", handle(async (event) => {
@@ -387,12 +401,20 @@ setInterval(() => {
   }).catch((error) => notice(`달력을 새로고침하지 못했어요: ${error.message}`));
 }, 30000);
 
-async function start() {
+function captureInvite() {
   const token = new URLSearchParams(location.hash.slice(1)).get("invite");
-  if (token) {
-    sessionStorage.setItem("pendingInvite", token);
-    history.replaceState(null, "", location.pathname + location.search);
-  }
+  if (!token) return false;
+  sessionStorage.setItem("pendingInvite", token);
+  history.replaceState(null, "", location.pathname + location.search);
+  return true;
+}
+
+window.addEventListener("hashchange", handle(async () => {
+  if (captureInvite() && state.user) await enterApp(state.user);
+}));
+
+async function start() {
+  captureInvite();
   let user;
   try {
     ({ user } = await api("/me"));
