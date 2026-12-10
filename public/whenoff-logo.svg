@@ -1,0 +1,34 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    
+    <linearGradient id="bgGrad" x1="512" y1="0" x2="512" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#F4F6FA" />
+    </linearGradient>
+    
+    <linearGradient id="toggleGrad" x1="190" y1="640" x2="560" y2="680" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFAE65" />
+      <stop offset="55%" stop-color="#F97668" />
+      <stop offset="100%" stop-color="#EF5A6E" />
+    </linearGradient>
+    
+    <filter id="knobShadow" x="350" y="550" width="210" height="210" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#B83244" flood-opacity="0.25" />
+    </filter>
+  </defs>
+
+  
+  <rect width="1024" height="1024" rx="228" fill="url(#bgGrad)" />
+
+  
+  <text x="512" y="455" text-anchor="middle" font-family="&#39;Plus Jakarta Sans&#39;, &#39;Pretendard&#39;, -apple-system, BlinkMacSystemFont, sans-serif" font-weight="800" font-size="258" letter-spacing="-8" fill="#262467">when</text>
+
+  
+  <rect x="196" y="538" width="356" height="216" rx="108" fill="url(#toggleGrad)" />
+
+  
+  <circle cx="444" cy="646" r="82" fill="#FFFFFF" filter="url(#knobShadow)" />
+
+  
+  <text x="582" y="750" font-family="&#39;Plus Jakarta Sans&#39;, &#39;Pretendard&#39;, -apple-system, BlinkMacSystemFont, sans-serif" font-weight="800" font-size="262" letter-spacing="-6" fill="#F3636D">ff</text>
+</svg>

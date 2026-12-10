@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7fb">
-  <title>우리 근무표</title>
+  <meta name="apple-mobile-web-app-title" content="Whenoff">
+  <title>Whenoff</title>
+  <link rel="icon" type="image/svg+xml" href="/whenoff-logo.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
@@ -13,10 +16,7 @@
   <main>
     <section id="auth" class="auth-shell" hidden>
       <div class="auth-card">
-        <div class="brand-mark">✳</div>
-        <p class="eyebrow">OUR SHIFT CALENDAR</p>
-        <h1>우리의 시간을<br>함께 맞춰요.</h1>
-        <p class="muted">교대 근무도, 소중한 약속도<br>한 달력에서 나란히 확인해요.</p>
+        <h1 class="auth-logo"><img src="/whenoff-logo.svg" alt="Whenoff" width="160" height="160"></h1>
         <p class="muted sharing-hint">가입 후 입력한 근무와 일정은 참여한 모든 공유 그룹의 사람들에게 보입니다.</p>
         <p id="invite-auth-hint" class="muted sharing-hint" hidden>초대받았어요. 로그인하거나 가입하면 공유가 시작됩니다.</p>
         <div class="tabs">
@@ -29,21 +29,17 @@
           <label>비밀번호<input name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="128" placeholder="10자 이상 입력"></label>
           <button class="primary wide" id="auth-submit">로그인</button>
         </form>
-        <p class="auth-foot">우리의 일상을 조금 더 가깝게 ✨</p>
       </div>
     </section>
 
     <section id="app" class="app-shell" hidden>
       <header class="topbar">
-        <div class="brand"><span class="brand-mark small">✳</span><span>우리 근무표<small>OUR SHIFT CALENDAR</small></span></div>
-        <div class="header-actions"><span id="user-name" class="user-name"></span><button id="invite" class="outline">＋ 초대 링크 만들기</button><button id="logout" class="text-button">로그아웃</button></div>
+        <div class="brand"><img class="brand-logo" src="/whenoff-logo.svg" alt="Whenoff" width="64" height="64"></div>
+        <div class="header-actions"><span id="user-name" class="user-name"></span><button id="invite" class="outline">＋ 초대 링크 만들기</button><button id="sharing-manage" type="button" class="text-button">공유 관리</button><button id="logout" class="text-button">로그아웃</button></div>
       </header>
       <div class="content">
-        <div class="intro">
-          <div><p class="eyebrow">TOGETHER, EVERY DAY</p><h1>우리의 근무 달력 <span>✳</span></h1><p class="muted">서로의 하루를 확인하고, 함께할 시간을 찾아보세요.</p></div>
-        </div>
         <div class="toolbar">
-          <div class="members-wrap"><span class="members-label">함께 보는 사람</span><div id="members" class="members" aria-label="그룹원과 달력 표시 번호"></div><button id="sharing-manage" type="button" class="text-button">공유 관리</button></div>
+          <div class="members-wrap"><span class="members-label">함께 보는 사람</span><div id="members" class="members" aria-label="그룹원과 달력 표시 번호"></div></div>
           <div class="calendar-views" role="group" aria-label="달력 보기">
             <button type="button" id="view-mine" aria-pressed="false">내 것만 보기</button>
             <button type="button" id="view-all" aria-pressed="true">함께 보기</button>
@@ -57,10 +53,10 @@
           <div class="weekdays"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span></div>
           <div id="calendar" class="calendar"></div>
           <section id="shift-entry" class="shift-entry" aria-label="근무 연속 입력" hidden>
+            <div id="shift-entry-buttons" class="shift-buttons"></div>
+            <p id="shift-entry-current" class="section-title" aria-live="polite"></p>
             <div class="shift-entry-heading"><span class="section-title">달력에서 날짜를 선택해 주세요</span><div><button type="button" class="text-button" id="shift-entry-done">완료</button><button type="button" class="text-button" id="shift-entry-cancel">취소</button></div></div>
             <p class="muted shift-hint">날짜를 선택하고 근무를 누르면 내 근무가 저장되고 다음 날로 이동해요. 같은 날짜의 내 기존 근무는 변경됩니다.</p>
-            <p id="shift-entry-current" class="section-title" aria-live="polite"></p>
-            <div id="shift-entry-buttons" class="shift-buttons"></div>
             <div class="custom-shift-management">
               <button type="button" class="text-button" id="custom-shift-manage" aria-expanded="false">추가한 근무 관리</button>
               <div id="custom-shift-list" hidden></div>
