@@ -146,6 +146,13 @@ export async function onRequest({ request, env }) {
     if (!user) return fail("로그인이 필요합니다.", 401);
 
     if (method === "GET" && path === "/api/me") return response({ user });
+    if (method === "PUT" && path === "/api/me") {
+      const body = await readBody(request);
+      const name = typeof body?.name === "string" ? body.name.trim() : "";
+      if (!name || name.length > 30) return fail("이름을 1~30자로 입력해 주세요.");
+      await db.prepare("UPDATE users SET name = ? WHERE id = ?").bind(name, user.id).run();
+      return response({ user: { ...user, name } });
+    }
     if (method === "GET" && path === "/api/calendar") {
       const month = url.searchParams.get("month");
       if (!month || !/^\d{4}-\d{2}$/.test(month) || !validDate(`${month}-01`)) return fail("올바른 월을 선택해 주세요.");

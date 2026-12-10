@@ -124,6 +124,8 @@ async function loadCalendar() {
   state.members = data.members;
   state.shifts = data.shifts;
   state.events = data.events;
+  const self = state.members.find((member) => member.id === state.user.id);
+  if (self) state.user.name = self.name;
   renderCalendar();
 }
 
@@ -279,6 +281,7 @@ function renderSharingList() {
 
 $("#sharing-manage").addEventListener("click", () => {
   renderSharingList();
+  $("#profile-dialog").close();
   $("#sharing-dialog").showModal();
 });
 
@@ -384,7 +387,6 @@ async function enterApp(user) {
       notice(error.message);
     }
   }
-  $("#user-name").textContent = `${user.name}님`;
   await loadGroups();
   $("#loading").hidden = true;
   $("#auth").hidden = true;
@@ -393,6 +395,34 @@ async function enterApp(user) {
 
 $("#login-tab").addEventListener("click", () => showAuth(false));
 $("#register-tab").addEventListener("click", () => showAuth(true));
+$("#profile-open").addEventListener("click", () => {
+  $("#profile-form").elements.name.value = state.user.name;
+  $("#profile-dialog").showModal();
+});
+$("#profile-form").addEventListener("submit", handle(async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const name = form.elements.name.value.trim();
+  if (!name || name.length > 30) { notice("이름을 1~30자로 입력해 주세요."); return; }
+  const controls = $("#profile-dialog").querySelectorAll("button");
+  controls.forEach((button) => { button.disabled = true; });
+  try {
+    const { user } = await api("/me", { method: "PUT", body: { name } });
+    state.calendarRequest++;
+    state.user = user;
+    const self = state.members.find((member) => member.id === user.id);
+    if (self) self.name = user.name;
+    form.elements.name.value = user.name;
+    renderCalendar();
+    if ($("#day-dialog").open) renderDay();
+    notice("이름을 변경했어요.");
+  } finally {
+    controls.forEach((button) => { button.disabled = false; });
+  }
+}));
+$("#profile-dialog").addEventListener("cancel", (event) => {
+  if ($("#profile-save").disabled) event.preventDefault();
+});
 for (const [selector, view] of [["#view-mine", "mine"], ["#view-all", "all"]]) {
   $(selector).addEventListener("click", () => {
     state.view = view;
@@ -433,6 +463,7 @@ $("#auth-form").addEventListener("submit", handle(async (event) => {
 $("#logout").addEventListener("click", handle(async () => {
   if (shiftSaving || customSaving) { notice("저장이 끝난 후 로그아웃해 주세요."); return; }
   await api("/logout", { method: "POST" });
+  $("#profile-dialog").close();
   state.user = null;
   state.groupId = "";
   state.calendarRequest++;
@@ -444,6 +475,7 @@ $("#logout").addEventListener("click", handle(async () => {
 $("#invite").addEventListener("click", handle(async () => {
   const { token } = await api(`/groups/${state.groupId}/invite`, { method: "POST" });
   $("#invite-link").value = `${location.origin}/#invite=${token}`;
+  $("#profile-dialog").close();
   $("#invite-dialog").showModal();
 }));
 $("#copy-invite").addEventListener("click", handle(async () => {
@@ -734,7 +766,6 @@ async function start() {
     $("#loading").hidden = true;
     $("#auth").hidden = true;
     $("#app").hidden = false;
-    $("#user-name").textContent = `${user.name}님`;
     state.customTypes = (await api("/shift-types")).types;
     renderShiftButtons();
     promptInviteAccount();

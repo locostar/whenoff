@@ -35,7 +35,9 @@
     <section id="app" class="app-shell" hidden>
       <header class="topbar">
         <div class="brand"><img class="brand-logo" src="/whenoff-logo.svg" alt="Whenoff" width="64" height="64"></div>
-        <div class="header-actions"><span id="user-name" class="user-name"></span><button id="invite" class="outline">＋ 초대 링크 만들기</button><button id="sharing-manage" type="button" class="text-button">공유 관리</button><button id="logout" class="text-button">로그아웃</button></div>
+        <button id="profile-open" class="profile-button" type="button" aria-label="프로필 메뉴">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20a7 7 0 0 1 14 0"></path></svg>
+        </button>
       </header>
       <div class="content">
         <div class="toolbar">
@@ -100,6 +102,19 @@
     <button type="button" class="outline wide dialog-done" id="day-done" data-close="day-dialog">완료</button>
   </dialog>
 
+  <dialog id="profile-dialog" aria-labelledby="profile-title">
+    <div class="dialog-head"><h2 id="profile-title">프로필</h2><button class="icon-button" data-close="profile-dialog" aria-label="닫기">×</button></div>
+    <form id="profile-form">
+      <label>이름<input name="name" maxlength="30" required autocomplete="name"></label>
+      <button id="profile-save" class="outline" type="submit">이름 저장</button>
+    </form>
+    <p class="muted profile-hint">변경한 이름은 공유 중인 사람들에게도 표시됩니다.</p>
+    <div class="profile-actions">
+      <button id="invite" type="button">초대 링크 만들기</button>
+      <button id="sharing-manage" type="button">공유 관리</button>
+      <button id="logout" type="button">로그아웃</button>
+    </div>
+  </dialog>
   <dialog id="invite-account-dialog">
     <h2>초대받았어요</h2>
     <p id="invite-account-message" class="muted"></p>
