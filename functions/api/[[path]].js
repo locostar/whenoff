@@ -142,6 +142,17 @@ export async function onRequest({ request, env }) {
     if (!user) return fail("로그인이 필요합니다.", 401);
 
     if (method === "GET" && path === "/api/me") return response({ user });
+    if (method === "GET" && path === "/api/calendar") {
+      const month = url.searchParams.get("month");
+      if (!month || !/^\d{4}-\d{2}$/.test(month) || !validDate(`${month}-01`)) return fail("올바른 월을 선택해 주세요.");
+      const visibleUsers = "SELECT DISTINCT peer.user_id FROM memberships AS mine JOIN memberships AS peer ON peer.group_id = mine.group_id WHERE mine.user_id = ?";
+      const members = await db.prepare(`SELECT id, name FROM users WHERE id IN (${visibleUsers}) ORDER BY id`).bind(user.id).all();
+      const shifts = await db.prepare(`SELECT s.user_id, s.date, s.kind, s.custom_type_id, t.name AS custom_name FROM personal_shifts AS s LEFT JOIN custom_shift_types AS t ON t.id = s.custom_type_id AND t.user_id = s.user_id WHERE s.user_id IN (${visibleUsers}) AND s.date >= ? AND s.date <= ?`)
+        .bind(user.id, `${month}-01`, `${month}-31`).all();
+      const events = await db.prepare(`SELECT e.id, e.user_id, e.date, e.end_date, e.color, e.title, e.time, e.memo FROM personal_events AS e WHERE e.user_id IN (${visibleUsers}) AND e.date <= ? AND e.end_date >= ? ORDER BY e.date, e.time, e.created_at, e.id`)
+        .bind(user.id, `${month}-31`, `${month}-01`).all();
+      return response({ members: members.results, shifts: shifts.results, events: events.results });
+    }
     if (path === "/api/shift-types" && method === "GET") {
       const types = await db.prepare("SELECT id, name FROM custom_shift_types WHERE user_id = ? ORDER BY created_at, id")
         .bind(user.id).all();

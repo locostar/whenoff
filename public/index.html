@@ -44,17 +44,21 @@
         </div>
         <div class="toolbar">
           <div class="members-wrap"><span class="members-label">함께 보는 사람</span><div id="members" class="members" aria-label="그룹원과 달력 표시 번호"></div></div>
+          <div class="calendar-views" role="group" aria-label="달력 보기">
+            <button type="button" id="view-mine" aria-pressed="false">내 것만 보기</button>
+            <button type="button" id="view-all" aria-pressed="true">함께 보기</button>
+          </div>
         </div>
         <section class="calendar-card">
           <div class="calendar-header">
             <div class="month-nav"><button id="previous" class="icon-button" aria-label="이전 달">‹</button><h2 id="month-title"></h2><button id="next" class="icon-button" aria-label="다음 달">›</button><button id="today" class="today-button" aria-label="현재 날짜로 이동" title="현재 날짜로 이동">◎</button></div>
-            <button id="shift-entry-open" class="outline" aria-expanded="false">＋ 근무 넣기</button>
+            <div class="calendar-actions"><button id="event-entry-open" class="outline" type="button">＋ 일정 넣기</button><button id="shift-entry-open" class="outline" aria-expanded="false">＋ 근무 넣기</button></div>
           </div>
           <div class="weekdays"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
           <div id="calendar" class="calendar"></div>
           <section id="shift-entry" class="shift-entry" aria-label="근무 연속 입력" hidden>
             <div class="shift-entry-heading"><label>입력할 날짜<input id="shift-entry-date" type="date" required></label><button type="button" class="text-button" id="shift-entry-done">완료</button></div>
-            <p class="muted shift-hint">날짜를 선택하고 근무를 누르면 저장 후 다음 날로 이동해요. 기존 근무는 변경됩니다.</p>
+            <p class="muted shift-hint">날짜를 선택하고 근무를 누르면 내 근무가 저장되고 다음 날로 이동해요. 같은 날짜의 내 기존 근무는 변경됩니다.</p>
             <p id="shift-entry-current" class="section-title" aria-live="polite"></p>
             <div id="shift-entry-buttons" class="shift-buttons"></div>
             <form id="custom-shift-form" class="custom-shift-form" hidden>
@@ -63,7 +67,7 @@
             </form>
             <p id="shift-entry-pending" class="muted" aria-live="polite"></p>
           </section>
-          <div class="calendar-footer"><span>근무 종류는 색상으로, 사람은 번호로 구분해요</span></div>
+          <div class="calendar-footer"><span>근무 색상은 종류를 나타내며, 이름으로 사람을 구분해요</span></div>
         </section>
         <p class="privacy-note">🔒 내 근무와 일정은 내가 참여한 모든 그룹의 사람들에게 보입니다.</p>
       </div>

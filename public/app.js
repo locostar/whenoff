@@ -8,7 +8,7 @@ const shiftColors = {
 const state = {
   user: null, groups: [], groupId: "", members: [], shifts: [], events: [], customTypes: [],
   month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-  selectedDate: "", calendarRequest: 0,
+  selectedDate: "", calendarRequest: 0, view: "all",
 };
 
 function localDate(date) {
@@ -123,19 +123,23 @@ async function loadGroups() {
 
 async function loadCalendar() {
   const requestId = ++state.calendarRequest;
-  const data = await Promise.all(state.groups.map((group) => api(`/groups/${group.id}/calendar?month=${monthString(state.month)}`)));
+  const data = await api(`/calendar?month=${monthString(state.month)}`);
   if (requestId !== state.calendarRequest) return;
-  state.members = [...new Map(data.flatMap((calendar) => calendar.members).map((member) => [member.id, member])).values()].sort((a, b) => a.id.localeCompare(b.id));
-  state.shifts = [...new Map(data.flatMap((calendar) => calendar.shifts).map((shift) => [`${shift.user_id}:${shift.date}`, shift])).values()];
-  state.events = [...new Map(data.flatMap((calendar) => calendar.events).map((event) => [event.id, event])).values()];
+  state.members = data.members;
+  state.shifts = data.shifts;
+  state.events = data.events;
   renderCalendar();
+}
+
+function visibleOwner(userId) {
+  return state.view === "all" || userId === state.user.id;
 }
 
 function renderCalendar() {
   $("#month-title").textContent = `${state.month.getFullYear()}년 ${state.month.getMonth() + 1}월`;
   const members = $("#members");
   members.replaceChildren();
-  for (const member of state.members) {
+  for (const member of state.members.filter((member) => visibleOwner(member.id))) {
     const item = element("span", "member");
     const number = element("span", "member-number", memberNumber(member.id));
     const [background, foreground] = memberColors(member.id);
@@ -158,7 +162,7 @@ function renderCalendar() {
       return day >= 1 && day <= days ? `${monthString(state.month)}-${String(day).padStart(2, "0")}` : null;
     });
     const segments = [];
-    for (const member of state.members) {
+    for (const member of state.members.filter((member) => visibleOwner(member.id))) {
       let active = null;
       for (let column = 0; column < 7; column++) {
         const date = dates[column];
@@ -171,7 +175,7 @@ function renderCalendar() {
       }
       if (active) segments.push(active);
     }
-    for (const event of state.events) {
+    for (const event of state.events.filter((event) => visibleOwner(event.user_id))) {
       const columns = dates.map((date, index) => date && event.date <= date && date <= event.end_date ? index : -1).filter((index) => index >= 0);
       if (columns.length) segments.push({ userId: event.user_id, text: event.title, start: columns[0], end: columns[columns.length - 1], event: true });
     }
@@ -196,7 +200,7 @@ function renderCalendar() {
       lanes[lane] = segment.end;
       segment.lane = lane;
     }
-    week.style.setProperty("--week-height", `${Math.max(87, 38 + lanes.length * 22)}px`);
+    week.style.setProperty("--week-height", `${Math.max(87, 38 + lanes.length * 34)}px`);
     dates.forEach((date) => {
       if (!date) { week.append(element("div", "day empty")); return; }
       const button = element("button", "day");
@@ -205,8 +209,8 @@ function renderCalendar() {
       button.classList.toggle("selected", !$("#shift-entry").hidden && date === $("#shift-entry-date").value);
       button.append(element("span", "day-number", String(Number(date.slice(-2)))));
       const items = [
-        ...state.shifts.filter((shift) => shift.date === date).map((shift) => `${memberName(shift.user_id)} ${shiftLabel(shift)}`),
-        ...state.events.filter((event) => event.date <= date && event.end_date >= date).map((event) => `${memberName(event.user_id)} ${event.title}`),
+        ...state.shifts.filter((shift) => visibleOwner(shift.user_id) && shift.date === date).map((shift) => `${memberName(shift.user_id)} ${shiftLabel(shift)}`),
+        ...state.events.filter((event) => visibleOwner(event.user_id) && event.date <= date && event.end_date >= date).map((event) => `${memberName(event.user_id)} ${event.title}`),
       ];
       button.setAttribute("aria-label", `${date}${date === today ? " 오늘" : ""}${items.length ? `, ${items.join(", ")}` : ""}`);
       button.addEventListener("click", () => {
@@ -227,7 +231,8 @@ function renderCalendar() {
     const bars = element("div", "week-bars");
     bars.setAttribute("aria-hidden", "true");
     for (const segment of segments) {
-      const bar = element("span", "week-bar", `${memberNumber(segment.userId)} ${segment.text}`);
+      const bar = element("span", "week-bar");
+      bar.append(element("span", "week-bar-label", segment.text), element("span", "week-bar-owner", segment.userId === state.user.id ? "나" : memberName(segment.userId)));
       const [background, foreground] = memberColors(segment.userId);
       bar.style.backgroundColor = background;
       bar.style.color = foreground;
@@ -277,7 +282,7 @@ function renderDay() {
   }
   const dayShifts = $("#day-shifts");
   dayShifts.replaceChildren();
-  const groupShifts = state.shifts.filter((shift) => shift.date === state.selectedDate);
+  const groupShifts = state.shifts.filter((shift) => visibleOwner(shift.user_id) && shift.date === state.selectedDate);
   if (!groupShifts.length) dayShifts.append(element("p", "empty-events", "등록된 근무가 없어요."));
   for (const shift of groupShifts) {
     const item = element("div", "event-item", `${memberName(shift.user_id)} · ${shiftLabel(shift)}`);
@@ -286,7 +291,7 @@ function renderDay() {
   }
   const list = $("#day-events");
   list.replaceChildren();
-  const events = state.events.filter((event) => event.date <= state.selectedDate && event.end_date >= state.selectedDate);
+  const events = state.events.filter((event) => visibleOwner(event.user_id) && event.date <= state.selectedDate && event.end_date >= state.selectedDate);
   if (!events.length) list.append(element("p", "empty-events", "등록된 일정이 없어요."));
   for (const event of events) {
     const item = element("div", "event-item");
@@ -353,6 +358,26 @@ async function enterApp(user) {
 
 $("#login-tab").addEventListener("click", () => showAuth(false));
 $("#register-tab").addEventListener("click", () => showAuth(true));
+for (const [selector, view] of [["#view-mine", "mine"], ["#view-all", "all"]]) {
+  $(selector).addEventListener("click", () => {
+    state.view = view;
+    $("#view-mine").setAttribute("aria-pressed", String(view === "mine"));
+    $("#view-all").setAttribute("aria-pressed", String(view === "all"));
+    renderCalendar();
+    if ($("#day-dialog").open) renderDay();
+  });
+}
+$("#event-entry-open").addEventListener("click", () => {
+  if (shiftSaving) { notice("근무 저장이 끝난 후 일정을 입력해 주세요."); return; }
+  const today = localDate(new Date());
+  state.selectedDate = !$("#shift-entry").hidden && $("#shift-entry-date").value
+    ? $("#shift-entry-date").value
+    : monthString(state.month) === today.slice(0, 7) ? today : `${monthString(state.month)}-01`;
+  resetEventForm();
+  renderDay();
+  $("#day-dialog").showModal();
+  $("#event-form").scrollIntoView({ block: "start" });
+});
 $("#auth-form").addEventListener("submit", handle(async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -543,9 +568,14 @@ $("#event-form").addEventListener("submit", handle(async (event) => {
       method: id ? "PUT" : "POST",
       body: { id, date: form.elements.date.value, endDate: form.elements.endDate.value, color: form.elements.color.value, title: form.elements.title.value, time: form.elements.time.value, memo: form.elements.memo.value },
     });
+    state.selectedDate = form.elements.date.value;
+    const [year, month] = state.selectedDate.split("-").map(Number);
+    state.month = new Date(year, month - 1, 1);
+    if (!$("#shift-entry").hidden) $("#shift-entry-date").value = state.selectedDate;
     resetEventForm();
     await loadCalendar();
     renderDay();
+    if (!$("#shift-entry").hidden) renderShiftEntry();
     notice(id ? "일정을 수정했어요." : "일정을 추가했어요.");
   } finally {
     $("#event-submit").disabled = false;
