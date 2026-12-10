@@ -6,8 +6,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "shift-together",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_name": "whenoff",
+      "database_id": "b0bf81cc-4a6c-45ae-9d11-276b2deaf136",
       "migrations_dir": "migrations"
     }
   ]

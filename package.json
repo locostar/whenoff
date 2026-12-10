@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler pages dev public",
-    "db:local": "wrangler d1 migrations apply shift-together --local",
-    "db:remote": "wrangler d1 migrations apply shift-together --remote",
+    "db:local": "wrangler d1 migrations apply whenoff --local",
+    "db:remote": "wrangler d1 migrations apply whenoff --remote",
     "test": "node --test"
   },
   "devDependencies": {

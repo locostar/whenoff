@@ -2,6 +2,7 @@ const encoder = new TextEncoder();
 const DAY = 86400000;
 const SESSION_TIME = 30 * DAY;
 const KINDS = new Set(["morning", "day", "night", "off", "vacation"]);
+const EVENT_COLORS = new Set(["blue", "pink", "green", "orange", "purple", "gray"]);
 
 function response(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -193,8 +194,8 @@ export async function onRequest({ request, env }) {
       ).bind(groupId).all();
       const shifts = await db.prepare("SELECT user_id, date, kind FROM shifts WHERE group_id = ? AND date >= ? AND date <= ?")
         .bind(groupId, `${month}-01`, `${month}-31`).all();
-      const events = await db.prepare("SELECT id, user_id, date, title, time, memo FROM events WHERE group_id = ? AND date >= ? AND date <= ? ORDER BY date, time, created_at, id")
-        .bind(groupId, `${month}-01`, `${month}-31`).all();
+      const events = await db.prepare("SELECT id, user_id, date, end_date, color, title, time, memo FROM events WHERE group_id = ? AND date <= ? AND end_date >= ? ORDER BY date, time, created_at, id")
+        .bind(groupId, `${month}-31`, `${month}-01`).all();
       return response({ members: members.results, shifts: shifts.results, events: events.results });
     }
     if (resource === "shifts" && method === "POST") {
@@ -213,19 +214,21 @@ export async function onRequest({ request, env }) {
       const title = typeof body?.title === "string" ? body.title.trim() : "";
       const time = body?.time || null;
       const memo = typeof body?.memo === "string" ? body.memo.trim() : "";
-      if (!validDate(body?.date) || !title || title.length > 100 || memo.length > 1000 || (time !== null && (typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)))) {
-        return fail("날짜, 제목, 시간 또는 메모를 확인해 주세요.");
+      const endDate = body?.endDate === undefined ? body?.date : body.endDate;
+      const color = body?.color === undefined ? "blue" : body.color;
+      if (!validDate(body?.date) || !validDate(endDate) || endDate < body.date || !EVENT_COLORS.has(color) || !title || title.length > 100 || memo.length > 1000 || (time !== null && (typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)))) {
+        return fail("시작일, 종료일, 색상, 제목, 시간 또는 메모를 확인해 주세요.");
       }
       if (method === "PUT") {
         if (typeof body.id !== "string") return fail("일정을 선택해 주세요.");
-        const result = await db.prepare("UPDATE events SET date = ?, title = ?, time = ?, memo = ? WHERE id = ? AND group_id = ? AND user_id = ?")
-          .bind(body.date, title, time, memo || null, body.id, groupId, user.id).run();
+        const result = await db.prepare("UPDATE events SET date = ?, end_date = ?, color = ?, title = ?, time = ?, memo = ? WHERE id = ? AND group_id = ? AND user_id = ?")
+          .bind(body.date, endDate, color, title, time, memo || null, body.id, groupId, user.id).run();
         if (!result.meta.changes) return fail("일정을 찾을 수 없거나 수정 권한이 없습니다.", 404);
         return response({ ok: true });
       }
       const id = crypto.randomUUID();
-      await db.prepare("INSERT INTO events (id, group_id, user_id, date, title, time, memo, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(id, groupId, user.id, body.date, title, time, memo || null, Date.now()).run();
+      await db.prepare("INSERT INTO events (id, group_id, user_id, date, end_date, color, title, time, memo, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, groupId, user.id, body.date, endDate, color, title, time, memo || null, Date.now()).run();
       return response({ id }, 201);
     }
     if (resource === "events" && method === "DELETE") {

@@ -1,9 +1,15 @@
 const $ = (selector) => document.querySelector(selector);
 const kinds = { morning: "모닝", day: "데이", night: "나이트", off: "휴무", vacation: "휴가" };
-const colors = [
-  ["#eeeaff", "#7771c4"], ["#fceaf0", "#c47792"], ["#e6f4f1", "#51978b"],
-  ["#fff1df", "#ba8b52"], ["#e7f0ff", "#6a8cbd"], ["#f5eafa", "#a475b8"],
-];
+const shiftColors = {
+  morning: ["#fff1d4", "#805400"], day: ["#e4f6df", "#286a30"],
+  night: ["#eae6ff", "#5045a2"], off: ["#e0f2f3", "#12616a"],
+  vacation: ["#ffe4eb", "#9d3e61"],
+};
+const eventColors = {
+  blue: ["#e2eeff", "#245795"], pink: ["#ffe1f1", "#9b2765"],
+  green: ["#d9f5e8", "#176844"], orange: ["#ffe9d9", "#96450b"],
+  purple: ["#f2e3fa", "#773998"], gray: ["#e9edf2", "#495568"],
+};
 const state = {
   user: null, groups: [], groupId: "", members: [], shifts: [], events: [],
   month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
@@ -55,11 +61,6 @@ function handle(action) {
       notice(error.message || "오류가 발생했습니다. 다시 시도해 주세요.");
     }
   };
-}
-
-function memberColor(userId) {
-  const index = state.members.findIndex((member) => member.id === userId);
-  return colors[Math.max(index, 0) % colors.length];
 }
 
 function memberName(userId) {
@@ -116,10 +117,7 @@ function renderCalendar() {
   const members = $("#members");
   members.replaceChildren();
   for (const member of state.members) {
-    const item = element("span", "member");
-    const dot = element("i", "member-dot");
-    dot.style.setProperty("--member-color", memberColor(member.id)[1]);
-    item.append(dot, document.createTextNode(member.name + (member.id === state.user.id ? " (나)" : "")));
+    const item = element("span", "member", member.name + (member.id === state.user.id ? " (나)" : ""));
     members.append(item);
   }
 
@@ -144,16 +142,15 @@ function renderCalendar() {
     button.classList.toggle("selected", state.dates.has(date));
     button.append(element("span", "day-number", String(day)));
     const items = [
-      ...state.shifts.filter((shift) => shift.date === date).map((shift) => ({ ...shift, text: `${memberName(shift.user_id)} ${kinds[shift.kind]}` })),
-      ...state.events.filter((event) => event.date === date).map((event) => ({ ...event, text: `${memberName(event.user_id)} · ${event.title}`, event: true })),
+      ...state.shifts.filter((shift) => shift.date === date).map((shift) => ({ ...shift, text: kinds[shift.kind] })),
+      ...state.events.filter((event) => event.date <= date && event.end_date >= date).map((event) => ({ ...event, text: event.title, event: true })),
     ];
+    button.setAttribute("aria-label", `${date}${date === today ? " 오늘" : ""}${items.length ? `, ${items.map((item) => `${memberName(item.user_id)} ${item.text}`).join(", ")}` : ""}`);
     for (const item of items.slice(0, 3)) {
-      const chip = element("span", `chip${item.event ? " event-chip" : ""}`, item.text);
-      if (!item.event) {
-        const [background, foreground] = memberColor(item.user_id);
-        chip.style.setProperty("--chip-bg", background);
-        chip.style.setProperty("--chip-color", foreground);
-      }
+      const chip = element("span", "chip", item.text);
+      const [background, foreground] = item.event ? eventColors[item.color] : shiftColors[item.kind];
+      chip.style.setProperty("--chip-bg", background);
+      chip.style.setProperty("--chip-color", foreground);
       button.append(chip);
     }
     if (items.length > 3) button.append(element("span", "more", `+${items.length - 3}개 더`));
@@ -183,8 +180,11 @@ function renderBatch() {
 }
 
 function resetEventForm() {
-  $("#event-form").reset();
-  $("#event-form").elements.id.value = "";
+  const form = $("#event-form");
+  form.reset();
+  form.elements.id.value = "";
+  form.elements.date.value = state.selectedDate;
+  form.elements.endDate.value = state.selectedDate;
   $("#event-submit").textContent = "일정 추가";
   $("#cancel-edit").hidden = true;
 }
@@ -217,12 +217,15 @@ function renderDay() {
   }
   const list = $("#day-events");
   list.replaceChildren();
-  const events = state.events.filter((event) => event.date === state.selectedDate);
+  const events = state.events.filter((event) => event.date <= state.selectedDate && event.end_date >= state.selectedDate);
   if (!events.length) list.append(element("p", "empty-events", "등록된 일정이 없어요."));
   for (const event of events) {
     const item = element("div", "event-item");
+    const [background, foreground] = eventColors[event.color];
+    item.style.backgroundColor = background;
+    item.style.color = foreground;
     item.append(element("strong", "", `${event.time ? `${event.time} · ` : ""}${event.title}`));
-    item.append(element("p", "", `${memberName(event.user_id)}${event.memo ? ` · ${event.memo}` : ""}`));
+    item.append(element("p", "", `${memberName(event.user_id)} · ${event.date}${event.end_date !== event.date ? ` ~ ${event.end_date}` : ""}${event.memo ? ` · ${event.memo}` : ""}`));
     if (event.user_id === state.user.id) {
       const actions = element("div", "event-actions");
       const edit = element("button", "", "수정");
@@ -230,6 +233,9 @@ function renderDay() {
       edit.addEventListener("click", () => {
         const form = $("#event-form");
         form.elements.id.value = event.id;
+        form.elements.date.value = event.date;
+        form.elements.endDate.value = event.end_date;
+        form.elements.color.value = event.color;
         form.elements.title.value = event.title;
         form.elements.time.value = event.time || "";
         form.elements.memo.value = event.memo || "";
@@ -240,7 +246,7 @@ function renderDay() {
       const remove = element("button", "", "삭제");
       remove.type = "button";
       remove.addEventListener("click", handle(async () => {
-        if (!window.confirm("이 일정을 삭제할까요?")) return;
+        if (!window.confirm(event.date === event.end_date ? "이 일정을 삭제할까요?" : "이 일정을 전체 기간에서 삭제할까요?")) return;
         await api(`/groups/${state.groupId}/events`, { method: "DELETE", body: { id: event.id } });
         resetEventForm();
         await loadCalendar();
@@ -363,7 +369,7 @@ $("#event-form").addEventListener("submit", handle(async (event) => {
   try {
     await api(`/groups/${state.groupId}/events`, {
       method: id ? "PUT" : "POST",
-      body: { id, date: state.selectedDate, title: form.elements.title.value, time: form.elements.time.value, memo: form.elements.memo.value },
+      body: { id, date: form.elements.date.value, endDate: form.elements.endDate.value, color: form.elements.color.value, title: form.elements.title.value, time: form.elements.time.value, memo: form.elements.memo.value },
     });
     resetEventForm();
     await loadCalendar();
