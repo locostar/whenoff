@@ -49,16 +49,11 @@
         <section class="calendar-card">
           <div class="calendar-header">
             <div class="month-nav"><button id="previous" class="icon-button" aria-label="이전 달">‹</button><h2 id="month-title"></h2><button id="next" class="icon-button" aria-label="다음 달">›</button><button id="today" class="today-button" aria-label="현재 날짜로 이동" title="현재 날짜로 이동">◎</button></div>
-            <button id="batch-toggle" class="outline">날짜 여러 개 선택</button>
-          </div>
-          <div id="batch-bar" class="batch-bar" hidden>
-            <span id="batch-count">날짜를 선택해 주세요</span>
-            <select id="batch-kind" aria-label="일괄 적용할 근무"><option value="morning">모닝</option><option value="day">데이</option><option value="night">나이트</option><option value="off">휴무</option><option value="vacation">휴가</option><option value="clear">근무 지우기</option></select>
-            <button id="batch-apply" class="primary">적용</button><button id="batch-cancel" class="text-button">취소</button>
+            <button id="shift-entry-open" class="outline">＋ 근무 넣기</button>
           </div>
           <div class="weekdays"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
           <div id="calendar" class="calendar"></div>
-          <div class="calendar-footer"><span>번호는 위 그룹원, 색상은 근무 종류 또는 일정 색상이에요</span></div>
+          <div class="calendar-footer"><span>색상과 번호는 위 그룹원을 나타내요</span></div>
         </section>
         <p class="privacy-note">🔒 내 근무와 일정은 내가 참여한 모든 그룹의 사람들에게 보입니다.</p>
       </div>
@@ -80,13 +75,23 @@
       <label>시작일<input name="date" type="date" required></label>
       <label>종료일<input name="endDate" type="date" required></label>
       <label>일정 제목<input name="title" maxlength="100" required placeholder="어떤 일정이 있나요?"></label>
-      <label>일정 색상<select name="color" required><option value="blue">파랑</option><option value="pink">분홍</option><option value="green">초록</option><option value="orange">주황</option><option value="purple">보라</option><option value="gray">회색</option></select></label>
+      <input type="hidden" name="color" value="blue">
       <label>시간 <span class="optional">선택</span><input name="time" type="time"></label>
       <label>메모 <span class="optional">선택</span><textarea name="memo" maxlength="1000" rows="2" placeholder="함께 나누고 싶은 내용을 적어주세요"></textarea></label>
       <p class="muted event-range-hint">기간 일정은 하나의 일정으로 저장돼요. 수정하거나 삭제하면 전체 기간에 적용됩니다.</p>
       <div class="form-actions"><button type="button" id="cancel-edit" class="text-button" hidden>수정 취소</button><button class="primary" id="event-submit">일정 추가</button></div>
     </form>
     <button type="button" class="outline wide dialog-done" data-close="day-dialog">완료</button>
+  </dialog>
+
+  <dialog id="shift-dialog">
+    <div class="dialog-head"><div><p class="eyebrow">SHIFT ENTRY</p><h2>근무 넣기</h2></div><button class="icon-button" id="shift-entry-close" type="button" aria-label="닫기">×</button></div>
+    <label>입력할 날짜<input id="shift-entry-date" type="date" required></label>
+    <p class="muted shift-hint">근무를 누를 때마다 저장하고 다음 날짜로 이동합니다. 기존 근무가 있으면 바뀝니다.</p>
+    <p id="shift-entry-current" class="section-title" aria-live="polite"></p>
+    <div id="shift-entry-buttons" class="shift-buttons"></div>
+    <p id="shift-entry-pending" class="muted" aria-live="polite"></p>
+    <button type="button" class="outline wide dialog-done" id="shift-entry-done">완료</button>
   </dialog>
 
   <dialog id="group-dialog">
