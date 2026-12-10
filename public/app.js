@@ -230,7 +230,7 @@ function renderCalendar() {
     for (const segment of segments) {
       const bar = element("span", "week-bar");
       bar.append(element("span", "week-bar-label", segment.text));
-      if (!segment.event) bar.append(element("span", "week-bar-owner", segment.userId === state.user.id ? "나" : memberName(segment.userId)));
+      if (!segment.event && segment.userId !== state.user.id) bar.append(element("span", "week-bar-owner", memberName(segment.userId)));
       const [background, foreground] = memberColors(segment.userId);
       bar.style.backgroundColor = background;
       bar.style.color = foreground;

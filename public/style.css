@@ -18,7 +18,7 @@ dialog{border:0;border-radius:20px;padding:26px;width:min(460px,calc(100% - 32px
 @media(max-width:380px){.brand>span:last-child{display:none}}
 #invite-account-message{margin:14px 0}
 .calendar-views{display:flex;gap:4px;padding:4px;border-radius:11px;background:#eeedf8}.calendar-views button{border:0;border-radius:8px;padding:8px 11px;background:transparent;color:#66697a;font-size:12px;font-weight:700}.calendar-views button[aria-pressed="true"]{background:#fff;color:#5f59ac;box-shadow:0 1px 5px #0001}.calendar-actions{display:flex;gap:5px}
-.week-bars{grid-auto-rows:32px}.week-bar{display:flex;flex-direction:column;justify-content:center;line-height:13px;padding:2px 3px}.week-bar-label,.week-bar-owner{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.week-bar-owner{font-size:9px}
+.week-bars{grid-auto-rows:32px}.week-bar{display:flex;flex-direction:column;justify-content:center;text-align:center;line-height:13px;padding:2px 3px}.week-bar-label,.week-bar-owner{display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.week-bar-owner{font-size:9px}
 @media(max-width:600px){.calendar-header{flex-wrap:wrap}.calendar-actions{margin-left:auto}}
 #day-dialog{position:fixed;inset:0;margin:auto;width:min(460px,calc(100% - 24px));max-width:calc(100% - 24px);max-height:calc(100dvh - 24px);padding:clamp(16px,5vw,26px);text-align:left}
 #day-dialog input{min-width:0;max-width:100%}.shift-entry-heading{align-items:center}.shift-entry-heading .section-title{margin:0}.shift-entry-heading>div{display:flex;flex:none}
