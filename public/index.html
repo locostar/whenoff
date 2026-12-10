@@ -18,6 +18,7 @@
         <h1>우리의 시간을<br>함께 맞춰요.</h1>
         <p class="muted">교대 근무도, 소중한 약속도<br>한 달력에서 나란히 확인해요.</p>
         <p class="muted sharing-hint">가입 후 입력한 근무와 일정은 참여한 모든 공유 그룹의 사람들에게 보입니다.</p>
+        <p id="invite-auth-hint" class="muted sharing-hint" hidden>초대받았어요. 로그인하거나 가입하면 공유가 시작됩니다.</p>
         <div class="tabs">
           <button type="button" class="tab active" id="login-tab">로그인</button>
           <button type="button" class="tab" id="register-tab">회원가입</button>
@@ -35,15 +36,13 @@
     <section id="app" class="app-shell" hidden>
       <header class="topbar">
         <div class="brand"><span class="brand-mark small">✳</span><span>우리 근무표<small>OUR SHIFT CALENDAR</small></span></div>
-        <div class="header-actions"><span id="user-name" class="user-name"></span><button id="logout" class="text-button">로그아웃</button></div>
+        <div class="header-actions"><span id="user-name" class="user-name"></span><button id="invite" class="outline">＋ 초대 링크 만들기</button><button id="logout" class="text-button">로그아웃</button></div>
       </header>
       <div class="content">
         <div class="intro">
           <div><p class="eyebrow">TOGETHER, EVERY DAY</p><h1>우리의 근무 달력 <span>✳</span></h1><p class="muted">서로의 하루를 확인하고, 함께할 시간을 찾아보세요.</p></div>
-          <button id="invite" class="outline">＋ 초대 링크 만들기</button>
         </div>
         <div class="toolbar">
-          <div class="group-control"><label for="group-select">함께 보는 달력</label><select id="group-select"></select><button id="new-group" class="icon-button" title="새 그룹 만들기" aria-label="새 그룹 만들기">＋</button></div>
           <div class="members-wrap"><span class="members-label">함께 보는 사람</span><div id="members" class="members" aria-label="그룹원과 달력 표시 번호"></div></div>
         </div>
         <section class="calendar-card">
@@ -64,7 +63,7 @@
             </form>
             <p id="shift-entry-pending" class="muted" aria-live="polite"></p>
           </section>
-          <div class="calendar-footer"><span>색상과 번호는 위 그룹원을 나타내요</span></div>
+          <div class="calendar-footer"><span>근무 종류는 색상으로, 사람은 번호로 구분해요</span></div>
         </section>
         <p class="privacy-note">🔒 내 근무와 일정은 내가 참여한 모든 그룹의 사람들에게 보입니다.</p>
       </div>
@@ -95,13 +94,16 @@
     <button type="button" class="outline wide dialog-done" data-close="day-dialog">완료</button>
   </dialog>
 
-  <dialog id="group-dialog">
-    <div class="dialog-head"><h2>새 그룹 만들기</h2><button class="icon-button" data-close="group-dialog" aria-label="닫기">×</button></div>
-    <form id="group-form"><label>그룹 이름<input name="name" maxlength="40" required placeholder="예: 우리 가족"></label><button class="primary wide">그룹 만들기</button></form>
+  <dialog id="invite-account-dialog">
+    <h2>초대받았어요</h2>
+    <p id="invite-account-message" class="muted"></p>
+    <button id="invite-use-account" class="primary wide" type="button">현재 계정으로 참여</button>
+    <button id="invite-switch-account" class="outline wide dialog-done" type="button">다른 계정으로 로그인</button>
+    <button id="invite-cancel" class="text-button wide" type="button">나중에 하기</button>
   </dialog>
   <dialog id="invite-dialog">
     <div class="dialog-head"><h2>함께 볼 사람 초대하기</h2><button class="icon-button" data-close="invite-dialog" aria-label="닫기">×</button></div>
-    <p class="muted">초대받은 사람이 참여하면 서로의 기존 및 새로운 근무와 일정이 보입니다. 링크는 7일 후 만료되며 링크를 받은 사람은 누구나 참여할 수 있으니 신뢰하는 사람에게만 공유해 주세요.</p>
+    <p class="muted">초대받은 사람이 참여하면 서로의 기존 및 새로운 근무와 일정이 보입니다. 다른 초대 상대끼리는 자동으로 공유되지 않습니다. 링크는 7일 후 만료되며 링크를 받은 사람은 누구나 참여할 수 있으니 신뢰하는 사람에게만 공유해 주세요.</p>
     <label>초대 링크<input id="invite-link" readonly></label>
     <button id="copy-invite" class="primary wide">링크 복사하기</button>
   </dialog>

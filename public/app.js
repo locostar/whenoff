@@ -1,5 +1,10 @@
 const $ = (selector) => document.querySelector(selector);
 const kinds = { morning: "모닝", day: "데이", night: "나이트", off: "휴무", vacation: "휴가" };
+const shiftColors = {
+  morning: ["#fff0c2", "#785100"], day: ["#d9edff", "#17537d"],
+  night: ["#e6ddfa", "#563986"], off: ["#e5e9ef", "#465369"],
+  vacation: ["#d9f3df", "#235f38"], custom: ["#ffe1e7", "#83364a"],
+};
 const state = {
   user: null, groups: [], groupId: "", members: [], shifts: [], events: [], customTypes: [],
   month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
@@ -65,6 +70,13 @@ function shiftKey(shift) {
   return shift.custom_type_id || shift.kind;
 }
 
+function colorShift(node, kind, customTypeId) {
+  if (!kind && !customTypeId) return;
+  const [background, foreground] = shiftColors[customTypeId ? "custom" : kind];
+  node.style.backgroundColor = background;
+  node.style.color = foreground;
+}
+
 function memberNumber(userId) {
   const index = state.members.findIndex((member) => member.id === userId);
   return index < 0 ? "?" : String(index + 1);
@@ -79,10 +91,6 @@ function memberColors(userId) {
 function moveDate(value, offset) {
   const [year, month, day] = value.split("-").map(Number);
   return localDate(new Date(year, month - 1, day + offset));
-}
-
-function selectedGroupKey() {
-  return `selectedGroup:${state.user.id}`;
 }
 
 function element(tag, className, text) {
@@ -102,33 +110,24 @@ function showAuth(register = false) {
   $("#auth-submit").textContent = register ? "회원가입" : "로그인";
   $("#login-tab").classList.toggle("active", !register);
   $("#register-tab").classList.toggle("active", register);
+  $("#invite-auth-hint").hidden = !sessionStorage.getItem("pendingInvite");
 }
 
-async function loadGroups(preferred) {
+async function loadGroups() {
   const { groups } = await api("/groups");
   state.groups = groups;
   if (!groups.length) throw new Error("참여 중인 그룹이 없습니다.");
-  const selected = preferred || localStorage.getItem(selectedGroupKey());
-  state.groupId = groups.some((group) => group.id === selected) ? selected : groups[0].id;
-  const select = $("#group-select");
-  select.replaceChildren();
-  for (const group of groups) {
-    const option = element("option", "", `${group.name} · ${group.member_names}`);
-    option.value = group.id;
-    select.append(option);
-  }
-  select.value = state.groupId;
-  localStorage.setItem(selectedGroupKey(), state.groupId);
+  if (!groups.some((group) => group.id === state.groupId)) state.groupId = groups[0].id;
   await loadCalendar();
 }
 
 async function loadCalendar() {
   const requestId = ++state.calendarRequest;
-  const data = await api(`/groups/${state.groupId}/calendar?month=${monthString(state.month)}`);
+  const data = await Promise.all(state.groups.map((group) => api(`/groups/${group.id}/calendar?month=${monthString(state.month)}`)));
   if (requestId !== state.calendarRequest) return;
-  state.members = data.members;
-  state.shifts = data.shifts;
-  state.events = data.events;
+  state.members = [...new Map(data.flatMap((calendar) => calendar.members).map((member) => [member.id, member])).values()].sort((a, b) => a.id.localeCompare(b.id));
+  state.shifts = [...new Map(data.flatMap((calendar) => calendar.shifts).map((shift) => [`${shift.user_id}:${shift.date}`, shift])).values()];
+  state.events = [...new Map(data.flatMap((calendar) => calendar.events).map((event) => [event.id, event])).values()];
   renderCalendar();
 }
 
@@ -167,7 +166,7 @@ function renderCalendar() {
         if (shift && active && shiftKey(shift) === active.kind) active.end = column;
         else {
           if (active) segments.push(active);
-          active = shift ? { userId: member.id, kind: shiftKey(shift), text: shiftLabel(shift), start: column, end: column } : null;
+          active = shift ? { userId: member.id, kind: shiftKey(shift), colorKind: shift.kind, customTypeId: shift.custom_type_id, text: shiftLabel(shift), start: column, end: column } : null;
         }
       }
       if (active) segments.push(active);
@@ -232,6 +231,7 @@ function renderCalendar() {
       const [background, foreground] = memberColors(segment.userId);
       bar.style.backgroundColor = background;
       bar.style.color = foreground;
+      if (!segment.event) colorShift(bar, segment.colorKind, segment.customTypeId);
       bar.style.gridColumn = `${segment.start + 1} / ${segment.end + 2}`;
       bar.style.gridRow = String(segment.lane + 1);
       bar.title = `${memberName(segment.userId)} · ${segment.text}`;
@@ -263,6 +263,7 @@ function renderDay() {
     const { kind, label, customTypeId } = option;
     const button = element("button", "", label);
     button.type = "button";
+    colorShift(button, kind, customTypeId);
     const active = !!current && (customTypeId ? current.custom_type_id === customTypeId : kind !== null && !current.custom_type_id && current.kind === kind);
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
@@ -279,7 +280,9 @@ function renderDay() {
   const groupShifts = state.shifts.filter((shift) => shift.date === state.selectedDate);
   if (!groupShifts.length) dayShifts.append(element("p", "empty-events", "등록된 근무가 없어요."));
   for (const shift of groupShifts) {
-    dayShifts.append(element("div", "event-item", `${memberName(shift.user_id)} · ${shiftLabel(shift)}`));
+    const item = element("div", "event-item", `${memberName(shift.user_id)} · ${shiftLabel(shift)}`);
+    colorShift(item, shift.kind, shift.custom_type_id);
+    dayShifts.append(item);
   }
   const list = $("#day-events");
   list.replaceChildren();
@@ -331,11 +334,9 @@ async function enterApp(user) {
   state.customTypes = (await api("/shift-types")).types;
   renderShiftButtons();
   const invite = sessionStorage.getItem("pendingInvite");
-  let preferred;
   if (invite) {
     try {
-      const result = await api("/join", { method: "POST", body: { token: invite } });
-      preferred = result.groupId;
+      await api("/join", { method: "POST", body: { token: invite } });
       sessionStorage.removeItem("pendingInvite");
       notice("공유 그룹에 참여했어요.");
     } catch (error) {
@@ -344,7 +345,7 @@ async function enterApp(user) {
     }
   }
   $("#user-name").textContent = `${user.name}님`;
-  await loadGroups(preferred);
+  await loadGroups();
   $("#loading").hidden = true;
   $("#auth").hidden = true;
   $("#app").hidden = false;
@@ -371,29 +372,12 @@ $("#logout").addEventListener("click", handle(async () => {
   if (shiftSaving || customSaving) { notice("저장이 끝난 후 로그아웃해 주세요."); return; }
   await api("/logout", { method: "POST" });
   state.user = null;
+  state.groupId = "";
+  state.calendarRequest++;
   $("#shift-entry").hidden = true;
   $("#app").classList.remove("shift-entry-opened");
   $("#shift-entry-open").setAttribute("aria-expanded", "false");
   showAuth();
-}));
-$("#group-select").addEventListener("change", handle(async (event) => {
-  if (shiftSaving) { event.target.value = state.groupId; notice("근무 저장이 끝난 후 그룹을 변경해 주세요."); return; }
-  state.groupId = event.target.value;
-  await loadCalendar();
-  localStorage.setItem(selectedGroupKey(), state.groupId);
-}));
-$("#new-group").addEventListener("click", () => {
-  if (shiftSaving) { notice("근무 저장이 끝난 후 그룹을 만들어 주세요."); return; }
-  $("#group-dialog").showModal();
-});
-$("#group-form").addEventListener("submit", handle(async (event) => {
-  event.preventDefault();
-  if (shiftSaving) { notice("근무 저장이 끝난 후 그룹을 만들어 주세요."); return; }
-  const { group } = await api("/groups", { method: "POST", body: { name: event.currentTarget.elements.name.value } });
-  event.currentTarget.reset();
-  $("#group-dialog").close();
-  await loadGroups(group.id);
-  notice("새 그룹을 만들었어요.");
 }));
 $("#invite").addEventListener("click", handle(async () => {
   const { token } = await api(`/groups/${state.groupId}/invite`, { method: "POST" });
@@ -485,6 +469,7 @@ function renderShiftButtons() {
   for (const { kind, label, customTypeId } of options) {
     const button = element("button", "", label);
     button.type = "button";
+    colorShift(button, kind, customTypeId);
     button.addEventListener("click", () => {
       if (!$("#shift-entry-date").value) { notice("입력할 날짜를 선택해 주세요."); return; }
       shiftQueue.push({ kind, customTypeId: customTypeId || null });
@@ -569,7 +554,7 @@ $("#event-form").addEventListener("submit", handle(async (event) => {
 
 setInterval(() => {
   if (!state.user || !state.groupId || document.hidden) return;
-  loadCalendar().then(() => {
+  loadGroups().then(() => {
     if ($("#day-dialog").open) renderDay();
   }).catch((error) => notice(`달력을 새로고침하지 못했어요: ${error.message}`));
 }, 30000);
@@ -582,12 +567,42 @@ function captureInvite() {
   return true;
 }
 
+function promptInviteAccount() {
+  $("#invite-account-message").textContent = `${state.user.name}님으로 참여하거나 다른 계정으로 로그인할 수 있어요. 참여하면 서로의 기존 및 새 일정과 근무가 공유됩니다.`;
+  if (!$("#invite-account-dialog").open) $("#invite-account-dialog").showModal();
+}
+
+$("#invite-use-account").addEventListener("click", handle(async () => {
+  if (shiftSaving || customSaving) { notice("저장이 끝난 후 초대에 참여해 주세요."); return; }
+  $("#invite-account-dialog").close();
+  await enterApp(state.user);
+}));
+$("#invite-switch-account").addEventListener("click", handle(async () => {
+  if (shiftSaving || customSaving) { notice("저장이 끝난 후 계정을 변경해 주세요."); return; }
+  await api("/logout", { method: "POST" });
+  $("#invite-account-dialog").close();
+  state.user = null;
+  state.groupId = "";
+  state.calendarRequest++;
+  $("#shift-entry").hidden = true;
+  $("#app").classList.remove("shift-entry-opened");
+  $("#shift-entry-open").setAttribute("aria-expanded", "false");
+  showAuth();
+}));
+$("#invite-cancel").addEventListener("click", () => {
+  sessionStorage.removeItem("pendingInvite");
+  $("#invite-account-dialog").close();
+});
+$("#invite-account-dialog").addEventListener("cancel", () => sessionStorage.removeItem("pendingInvite"));
+
 window.addEventListener("hashchange", handle(async () => {
-  if (captureInvite() && state.user) await enterApp(state.user);
+  if (!captureInvite()) return;
+  if (state.user) promptInviteAccount();
+  else $("#invite-auth-hint").hidden = false;
 }));
 
 async function start() {
-  captureInvite();
+  const invited = captureInvite();
   let user;
   try {
     ({ user } = await api("/me"));
@@ -596,7 +611,19 @@ async function start() {
     showAuth();
     return;
   }
-  await enterApp(user);
+  if (invited || sessionStorage.getItem("pendingInvite")) {
+    state.user = user;
+    await loadGroups();
+    $("#loading").hidden = true;
+    $("#auth").hidden = true;
+    $("#app").hidden = false;
+    $("#user-name").textContent = `${user.name}님`;
+    state.customTypes = (await api("/shift-types")).types;
+    renderShiftButtons();
+    promptInviteAccount();
+  } else {
+    await enterApp(user);
+  }
 }
 
 start().catch((error) => { $("#loading").hidden = true; showAuth(); notice(error.message); });

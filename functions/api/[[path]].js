@@ -182,12 +182,21 @@ export async function onRequest({ request, env }) {
     if (method === "POST" && path === "/api/join") {
       const body = await readBody(request);
       if (typeof body?.token !== "string" || !/^[a-f0-9]{64}$/.test(body.token)) return fail("초대 링크가 올바르지 않습니다.");
-      const invitation = await db.prepare("SELECT group_id FROM invitations WHERE token_hash = ? AND expires_at > ?")
+      const invitation = await db.prepare("SELECT group_id, created_by FROM invitations WHERE token_hash = ? AND expires_at > ?")
         .bind(await digest(body.token), Date.now()).first();
       if (!invitation) return fail("초대 링크가 만료되었거나 올바르지 않습니다.", 404);
-      await db.prepare("INSERT OR IGNORE INTO memberships (group_id, user_id, joined_at) VALUES (?, ?, ?)")
-        .bind(invitation.group_id, user.id, Date.now()).run();
-      return response({ groupId: invitation.group_id });
+      if (invitation.created_by === user.id) return fail("본인이 만든 초대 링크입니다.");
+      const existing = await db.prepare("SELECT a.group_id FROM memberships AS a JOIN memberships AS b ON a.group_id = b.group_id WHERE a.user_id = ? AND b.user_id = ? LIMIT 1")
+        .bind(invitation.created_by, user.id).first();
+      if (existing) return response({ groupId: existing.group_id });
+      const groupId = crypto.randomUUID();
+      const now = Date.now();
+      await db.batch([
+        db.prepare("INSERT INTO groups (id, name, created_at) VALUES (?, ?, ?)").bind(groupId, "공유 캘린더", now),
+        db.prepare("INSERT INTO memberships (group_id, user_id, joined_at) VALUES (?, ?, ?)").bind(groupId, invitation.created_by, now),
+        db.prepare("INSERT INTO memberships (group_id, user_id, joined_at) VALUES (?, ?, ?)").bind(groupId, user.id, now),
+      ]);
+      return response({ groupId });
     }
 
     const match = path.match(/^\/api\/groups\/([0-9a-f-]+)\/(invite|calendar|shifts|events)$/);
