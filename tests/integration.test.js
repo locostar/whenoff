@@ -146,6 +146,18 @@ test("가입, 공유, 근무와 일정의 접근 권한", { skip: !base }, async
   assert.equal((await request(shifts, { method: "POST", cookie: alice.cookie, body: { dates: ["2026-11-26", "2026-11-27"], kind: null, customTypeId } })).status, 200);
   const sharedCustom = (await request(calendar, { cookie: bob.cookie })).data.shifts.filter((shift) => shift.custom_type_id === customTypeId);
   assert.deepEqual(sharedCustom.map((shift) => [shift.date, shift.custom_name]).sort(), [["2026-11-26", "교육"], ["2026-11-27", "교육"]]);
+  assert.equal((await request(typeEndpoint, { method: "DELETE", cookie: bob.cookie, body: { id: customTypeId } })).status, 404);
+  assert.equal((await request(typeEndpoint, { method: "DELETE", cookie: alice.cookie, body: {} })).status, 400);
+  assert.equal((await request(typeEndpoint, { method: "DELETE", cookie: alice.cookie, body: { id: customTypeId } })).status, 200);
+  assert.deepEqual((await request(typeEndpoint, { cookie: alice.cookie })).data.types, []);
+  assert.equal((await request(typeEndpoint, { method: "DELETE", cookie: alice.cookie, body: { id: customTypeId } })).status, 404);
+  assert.equal((await request(shifts, { method: "POST", cookie: alice.cookie, body: { dates: ["2026-11-28"], kind: null, customTypeId } })).status, 400);
+  const archived = (await request("/calendar?month=2026-11", { cookie: bob.cookie })).data.shifts.filter((shift) => shift.custom_type_id === customTypeId);
+  assert.deepEqual(archived.map((shift) => [shift.date, shift.custom_name]).sort(), [["2026-11-26", "교육"], ["2026-11-27", "교육"]]);
+  assert.equal((await request(typeEndpoint, { method: "POST", cookie: alice.cookie, body: { name: "교육" } })).status, 201);
+  assert.equal((await request(typeEndpoint, { cookie: alice.cookie })).data.types[0].id, customTypeId);
+  assert.equal((await request(shifts, { method: "POST", cookie: alice.cookie, body: { dates: ["2026-11-28"], kind: null, customTypeId } })).status, 200);
+  assert.equal((await request(shifts, { method: "POST", cookie: alice.cookie, body: { dates: ["2026-11-28"], kind: null } })).status, 200);
   assert.equal((await request(shifts, { method: "POST", cookie: alice.cookie, body: { dates: ["2026-11-26"], kind: "morning" } })).status, 200);
   const replaced = (await request(calendar, { cookie: bob.cookie })).data.shifts.find((shift) => shift.date === "2026-11-26");
   assert.equal(replaced.kind, "morning");

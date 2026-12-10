@@ -459,6 +459,7 @@ function renderShiftEntry() {
   $("#shift-entry-pending").textContent = shiftSaving ? `저장 중 · 대기 ${shiftQueue.length}건` : "";
   $("#shift-entry-done").disabled = shiftSaving || customSaving;
   $("#shift-entry-cancel").disabled = shiftSaving || customSaving;
+  document.querySelectorAll("#custom-shift-list button").forEach((button) => { button.disabled = shiftSaving || customSaving; });
 }
 
 async function saveQueuedShifts() {
@@ -490,12 +491,14 @@ async function saveQueuedShifts() {
 function renderShiftButtons() {
   const buttons = $("#shift-entry-buttons");
   buttons.replaceChildren();
+  renderCustomShiftList();
   const options = [...Object.entries(kinds).map(([kind, label]) => ({ kind, label })), ...state.customTypes.map((type) => ({ kind: null, customTypeId: type.id, label: type.name }))];
   for (const { kind, label, customTypeId } of options) {
     const button = element("button", "", label);
     button.type = "button";
     colorShift(button, kind, customTypeId);
     button.addEventListener("click", () => {
+      if (customSaving) { notice("근무 종류 변경이 끝난 후 입력해 주세요."); return; }
       if (!state.shiftDate) { notice("달력에서 날짜를 선택해 주세요."); return; }
       shiftQueue.push({ kind, customTypeId: customTypeId || null });
       renderShiftEntry();
@@ -512,6 +515,45 @@ function renderShiftButtons() {
   });
   buttons.append(add);
 }
+function renderCustomShiftList() {
+  const list = $("#custom-shift-list");
+  list.replaceChildren();
+  if (!state.customTypes.length) {
+    list.append(element("p", "muted", "추가한 근무가 없어요."));
+    return;
+  }
+  for (const type of state.customTypes) {
+    const row = element("div", "custom-shift-row");
+    const remove = element("button", "text-button", "삭제");
+    remove.type = "button";
+    remove.setAttribute("aria-label", `${type.name} 근무 종류 삭제`);
+    remove.disabled = shiftSaving || customSaving;
+    remove.addEventListener("click", handle(async () => {
+      if (shiftSaving || customSaving) { notice("저장이 끝난 후 삭제해 주세요."); return; }
+      if (!window.confirm(`"${type.name}"을 입력 목록에서 삭제할까요? 이미 저장한 근무는 그대로 남습니다.`)) return;
+      customSaving = true;
+      renderShiftEntry();
+      renderCustomShiftList();
+      try {
+        await api("/shift-types", { method: "DELETE", body: { id: type.id } });
+        state.customTypes = state.customTypes.filter((item) => item.id !== type.id);
+        renderShiftButtons();
+        notice("근무 종류를 삭제했어요. 기존 근무는 그대로 남습니다.");
+      } finally {
+        customSaving = false;
+        renderShiftEntry();
+        renderCustomShiftList();
+      }
+    }));
+    row.append(element("span", "", type.name), remove);
+    list.append(row);
+  }
+}
+$("#custom-shift-manage").addEventListener("click", () => {
+  const list = $("#custom-shift-list");
+  list.hidden = !list.hidden;
+  $("#custom-shift-manage").setAttribute("aria-expanded", String(!list.hidden));
+});
 $("#shift-entry-open").addEventListener("click", () => {
   if (!$("#shift-entry").hidden) return;
   const today = localDate(new Date());
@@ -526,6 +568,8 @@ function closeShiftEntry() {
   $("#shift-entry").hidden = true;
   $("#custom-shift-form").hidden = true;
   $("#custom-shift-form").reset();
+  $("#custom-shift-list").hidden = true;
+  $("#custom-shift-manage").setAttribute("aria-expanded", "false");
   $("#app").classList.remove("shift-entry-opened");
   $("#shift-entry-open").setAttribute("aria-expanded", "false");
   renderCalendar();
@@ -535,6 +579,7 @@ $("#shift-entry-cancel").addEventListener("click", closeShiftEntry);
 $("#custom-shift-cancel").addEventListener("click", () => { $("#custom-shift-form").hidden = true; });
 $("#custom-shift-form").addEventListener("submit", handle(async (event) => {
   event.preventDefault();
+  if (shiftSaving || customSaving) { notice("저장이 끝난 후 추가해 주세요."); return; }
   const form = event.currentTarget;
   const submit = form.querySelector('button[type="submit"]');
   submit.disabled = true;

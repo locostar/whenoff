@@ -61,6 +61,10 @@
             <p class="muted shift-hint">날짜를 선택하고 근무를 누르면 내 근무가 저장되고 다음 날로 이동해요. 같은 날짜의 내 기존 근무는 변경됩니다.</p>
             <p id="shift-entry-current" class="section-title" aria-live="polite"></p>
             <div id="shift-entry-buttons" class="shift-buttons"></div>
+            <div class="custom-shift-management">
+              <button type="button" class="text-button" id="custom-shift-manage" aria-expanded="false">추가한 근무 관리</button>
+              <div id="custom-shift-list" hidden></div>
+            </div>
             <form id="custom-shift-form" class="custom-shift-form" hidden>
               <label>새 근무 이름<input name="name" maxlength="20" required placeholder="예: 교육"></label>
               <div><button type="submit" class="primary">추가</button><button type="button" id="custom-shift-cancel" class="text-button">취소</button></div>

@@ -154,7 +154,7 @@ export async function onRequest({ request, env }) {
       return response({ members: members.results, shifts: shifts.results, events: events.results });
     }
     if (path === "/api/shift-types" && method === "GET") {
-      const types = await db.prepare("SELECT id, name FROM custom_shift_types WHERE user_id = ? ORDER BY created_at, id")
+      const types = await db.prepare("SELECT id, name FROM custom_shift_types WHERE user_id = ? AND archived_at IS NULL ORDER BY created_at, id")
         .bind(user.id).all();
       return response({ types: types.results });
     }
@@ -162,10 +162,18 @@ export async function onRequest({ request, env }) {
       const body = await readBody(request);
       const name = typeof body?.name === "string" ? body.name.trim() : "";
       if (!name || name.length > 20 || KIND_LABELS.has(name)) return fail("기본 근무와 다른 이름을 1~20자로 입력해 주세요.");
-      const result = await db.prepare("INSERT INTO custom_shift_types (id, user_id, name, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, name) DO NOTHING")
+      const result = await db.prepare("INSERT INTO custom_shift_types (id, user_id, name, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, name) DO UPDATE SET archived_at = NULL WHERE archived_at IS NOT NULL")
         .bind(crypto.randomUUID(), user.id, name, Date.now()).run();
       if (!result.meta.changes) return fail("이미 추가한 근무 이름입니다.", 409);
       return response({ ok: true }, 201);
+    }
+    if (path === "/api/shift-types" && method === "DELETE") {
+      const body = await readBody(request);
+      if (typeof body?.id !== "string") return fail("삭제할 근무 종류를 선택해 주세요.");
+      const result = await db.prepare("UPDATE custom_shift_types SET archived_at = ? WHERE id = ? AND user_id = ? AND archived_at IS NULL")
+        .bind(Date.now(), body.id, user.id).run();
+      if (!result.meta.changes) return fail("근무 종류를 찾을 수 없거나 삭제 권한이 없습니다.", 404);
+      return response({ ok: true });
     }
     if (method === "POST" && path === "/api/logout") {
       const token = request.headers.get("Cookie")?.match(/(?:^|;\s*)session=([a-f0-9]{64})(?:;|$)/)?.[1];
@@ -239,15 +247,21 @@ export async function onRequest({ request, env }) {
       const customTypeId = body.customTypeId ?? null;
       if (customTypeId !== null) {
         if (typeof customTypeId !== "string" || body.kind !== null ||
-          !(await db.prepare("SELECT 1 FROM custom_shift_types WHERE id = ? AND user_id = ?").bind(customTypeId, user.id).first())) {
+          !(await db.prepare("SELECT 1 FROM custom_shift_types WHERE id = ? AND user_id = ? AND archived_at IS NULL").bind(customTypeId, user.id).first())) {
           return fail("내가 추가한 근무 종류를 선택해 주세요.");
         }
       } else if (body.kind !== null && !KINDS.has(body.kind)) return fail("근무 종류를 선택해 주세요.");
       const dates = [...new Set(body.dates)];
-      const statements = dates.map((date) => body.kind === null && customTypeId === null
-        ? db.prepare("DELETE FROM personal_shifts WHERE user_id = ? AND date = ?").bind(user.id, date)
-        : db.prepare("INSERT INTO personal_shifts (user_id, date, kind, custom_type_id) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, date) DO UPDATE SET kind = excluded.kind, custom_type_id = excluded.custom_type_id").bind(user.id, date, customTypeId ? "off" : body.kind, customTypeId));
-      await db.batch(statements);
+      const statements = dates.map((date) => {
+        if (body.kind === null && customTypeId === null) return db.prepare("DELETE FROM personal_shifts WHERE user_id = ? AND date = ?").bind(user.id, date);
+        if (customTypeId !== null) {
+          return db.prepare("INSERT INTO personal_shifts (user_id, date, kind, custom_type_id) SELECT ?, ?, 'off', id FROM custom_shift_types WHERE id = ? AND user_id = ? AND archived_at IS NULL ON CONFLICT(user_id, date) DO UPDATE SET kind = excluded.kind, custom_type_id = excluded.custom_type_id")
+            .bind(user.id, date, customTypeId, user.id);
+        }
+        return db.prepare("INSERT INTO personal_shifts (user_id, date, kind, custom_type_id) VALUES (?, ?, ?, NULL) ON CONFLICT(user_id, date) DO UPDATE SET kind = excluded.kind, custom_type_id = excluded.custom_type_id").bind(user.id, date, body.kind);
+      });
+      const results = await db.batch(statements);
+      if (customTypeId !== null && results.some((result) => !result.meta.changes)) return fail("내가 추가한 근무 종류를 선택해 주세요.");
       return response({ ok: true });
     }
     if (resource === "events" && (method === "POST" || method === "PUT")) {
