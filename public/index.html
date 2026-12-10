@@ -57,7 +57,7 @@
           <div class="weekdays"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
           <div id="calendar" class="calendar"></div>
           <section id="shift-entry" class="shift-entry" aria-label="근무 연속 입력" hidden>
-            <div class="shift-entry-heading"><label>입력할 날짜<input id="shift-entry-date" type="date" required></label><button type="button" class="text-button" id="shift-entry-done">완료</button></div>
+            <div class="shift-entry-heading"><span class="section-title">달력에서 날짜를 선택해 주세요</span><div><button type="button" class="text-button" id="shift-entry-done">완료</button><button type="button" class="text-button" id="shift-entry-cancel">취소</button></div></div>
             <p class="muted shift-hint">날짜를 선택하고 근무를 누르면 내 근무가 저장되고 다음 날로 이동해요. 같은 날짜의 내 기존 근무는 변경됩니다.</p>
             <p id="shift-entry-current" class="section-title" aria-live="polite"></p>
             <div id="shift-entry-buttons" class="shift-buttons"></div>
@@ -67,7 +67,7 @@
             </form>
             <p id="shift-entry-pending" class="muted" aria-live="polite"></p>
           </section>
-          <div class="calendar-footer"><span>근무 색상은 종류를 나타내며, 이름으로 사람을 구분해요</span></div>
+          <div class="calendar-footer"><span>근무 색상은 종류를 나타내며, 이름으로 사람을 구분해요. M 모닝 · D 데이 · N 나이트 · DO 휴무</span></div>
         </section>
         <p class="privacy-note">🔒 내 근무와 일정은 내가 참여한 모든 그룹의 사람들에게 보입니다.</p>
       </div>
@@ -95,9 +95,9 @@
       <input type="hidden" name="time">
       <input type="hidden" name="memo">
       <p class="muted event-range-hint">기간 일정은 하나의 일정으로 저장돼요. 수정하거나 삭제하면 전체 기간에 적용됩니다.</p>
-      <div class="form-actions"><button type="button" id="cancel-edit" class="text-button" hidden>수정 취소</button><button class="primary" id="event-submit">일정 추가</button></div>
+      <div class="form-actions"><button type="button" id="cancel-edit" class="text-button" hidden>수정 취소</button><button type="button" id="event-entry-cancel" class="text-button" data-close="day-dialog" hidden>취소</button><button class="primary" id="event-submit">일정 추가</button></div>
     </form>
-    <button type="button" class="outline wide dialog-done" data-close="day-dialog">완료</button>
+    <button type="button" class="outline wide dialog-done" id="day-done" data-close="day-dialog">완료</button>
   </dialog>
 
   <dialog id="invite-account-dialog">

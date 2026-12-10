@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const kinds = { morning: "모닝", day: "데이", night: "나이트", off: "휴무", vacation: "휴가" };
+const kinds = { morning: "M", day: "D", night: "N", off: "DO", vacation: "휴가" };
 const shiftColors = {
   morning: ["#fff0c2", "#785100"], day: ["#d9edff", "#17537d"],
   night: ["#e6ddfa", "#563986"], off: ["#e5e9ef", "#465369"],
@@ -8,7 +8,7 @@ const shiftColors = {
 const state = {
   user: null, groups: [], groupId: "", members: [], shifts: [], events: [], customTypes: [],
   month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-  selectedDate: "", calendarRequest: 0, view: "all",
+  selectedDate: "", shiftDate: "", calendarRequest: 0, view: "all",
 };
 
 function localDate(date) {
@@ -64,10 +64,6 @@ function memberName(userId) {
 
 function shiftLabel(shift) {
   return shift.custom_type_id ? shift.custom_name : kinds[shift.kind];
-}
-
-function shiftKey(shift) {
-  return shift.custom_type_id || shift.kind;
 }
 
 function colorShift(node, kind, customTypeId) {
@@ -163,17 +159,11 @@ function renderCalendar() {
     });
     const segments = [];
     for (const member of state.members.filter((member) => visibleOwner(member.id))) {
-      let active = null;
       for (let column = 0; column < 7; column++) {
         const date = dates[column];
         const shift = date && state.shifts.find((s) => s.user_id === member.id && s.date === date);
-        if (shift && active && shiftKey(shift) === active.kind) active.end = column;
-        else {
-          if (active) segments.push(active);
-          active = shift ? { userId: member.id, kind: shiftKey(shift), colorKind: shift.kind, customTypeId: shift.custom_type_id, text: shiftLabel(shift), start: column, end: column } : null;
-        }
+        if (shift) segments.push({ userId: member.id, colorKind: shift.kind, customTypeId: shift.custom_type_id, text: shiftLabel(shift), start: column, end: column });
       }
-      if (active) segments.push(active);
     }
     for (const event of state.events.filter((event) => visibleOwner(event.user_id))) {
       const columns = dates.map((date, index) => date && event.date <= date && date <= event.end_date ? index : -1).filter((index) => index >= 0);
@@ -209,23 +199,26 @@ function renderCalendar() {
       const button = element("button", "day");
       button.type = "button";
       button.classList.toggle("today", date === today);
-      button.classList.toggle("selected", !$("#shift-entry").hidden && date === $("#shift-entry-date").value);
+      button.classList.toggle("selected", !$("#shift-entry").hidden && date === state.shiftDate);
+      if (!$("#shift-entry").hidden) button.setAttribute("aria-pressed", String(date === state.shiftDate));
       button.append(element("span", "day-number", String(Number(date.slice(-2)))));
       const items = [
         ...state.shifts.filter((shift) => visibleOwner(shift.user_id) && shift.date === date).map((shift) => `${memberName(shift.user_id)} ${shiftLabel(shift)}`),
-        ...state.events.filter((event) => visibleOwner(event.user_id) && event.date <= date && event.end_date >= date).map((event) => `${memberName(event.user_id)} ${event.title}`),
+        ...state.events.filter((event) => visibleOwner(event.user_id) && event.date <= date && event.end_date >= date).map((event) => event.title),
       ];
       button.setAttribute("aria-label", `${date}${date === today ? " 오늘" : ""}${items.length ? `, ${items.join(", ")}` : ""}`);
       button.addEventListener("click", () => {
         if (!$("#shift-entry").hidden) {
           if (shiftSaving) { notice("저장이 끝난 후 날짜를 변경해 주세요."); return; }
-          $("#shift-entry-date").value = date;
+          state.shiftDate = date;
           renderShiftEntry();
           renderCalendar();
           return;
         }
         state.selectedDate = date;
         $("#day-shift-section").hidden = false;
+        $("#day-done").hidden = false;
+        $("#event-entry-cancel").hidden = true;
         resetEventForm();
         renderDay();
         $("#day-dialog").showModal();
@@ -236,14 +229,15 @@ function renderCalendar() {
     bars.setAttribute("aria-hidden", "true");
     for (const segment of segments) {
       const bar = element("span", "week-bar");
-      bar.append(element("span", "week-bar-label", segment.text), element("span", "week-bar-owner", segment.userId === state.user.id ? "나" : memberName(segment.userId)));
+      bar.append(element("span", "week-bar-label", segment.text));
+      if (!segment.event) bar.append(element("span", "week-bar-owner", segment.userId === state.user.id ? "나" : memberName(segment.userId)));
       const [background, foreground] = memberColors(segment.userId);
       bar.style.backgroundColor = background;
       bar.style.color = foreground;
       if (!segment.event) colorShift(bar, segment.colorKind, segment.customTypeId);
       bar.style.gridColumn = `${segment.start + 1} / ${segment.end + 2}`;
       bar.style.gridRow = String(segment.lane + 1);
-      bar.title = `${memberName(segment.userId)} · ${segment.text}`;
+      bar.title = segment.event ? segment.text : `${memberName(segment.userId)} · ${segment.text}`;
       bars.append(bar);
     }
     week.append(bars);
@@ -303,7 +297,7 @@ function renderDay() {
     item.style.backgroundColor = background;
     item.style.color = foreground;
     item.append(element("strong", "", event.title));
-    item.append(element("p", "", `${memberName(event.user_id)} · ${event.date}${event.end_date !== event.date ? ` ~ ${event.end_date}` : ""}`));
+    item.append(element("p", "", `${event.date}${event.end_date !== event.date ? ` ~ ${event.end_date}` : ""}`));
     if (event.user_id === state.user.id) {
       const actions = element("div", "event-actions");
       const edit = element("button", "", "수정");
@@ -374,14 +368,15 @@ for (const [selector, view] of [["#view-mine", "mine"], ["#view-all", "all"]]) {
 $("#event-entry-open").addEventListener("click", () => {
   if (shiftSaving) { notice("근무 저장이 끝난 후 일정을 입력해 주세요."); return; }
   const today = localDate(new Date());
-  state.selectedDate = !$("#shift-entry").hidden && $("#shift-entry-date").value
-    ? $("#shift-entry-date").value
+  state.selectedDate = !$("#shift-entry").hidden && state.shiftDate
+    ? state.shiftDate
     : monthString(state.month) === today.slice(0, 7) ? today : `${monthString(state.month)}-01`;
   $("#day-shift-section").hidden = true;
+  $("#day-done").hidden = true;
+  $("#event-entry-cancel").hidden = false;
   resetEventForm();
   renderDay();
   $("#day-dialog").showModal();
-  $("#event-form").scrollIntoView({ block: "start" });
 });
 $("#auth-form").addEventListener("submit", handle(async (event) => {
   event.preventDefault();
@@ -423,7 +418,7 @@ document.querySelectorAll("[data-close]").forEach((button) => button.addEventLis
 async function changeMonth(offset) {
   if (shiftSaving) { notice("근무 저장이 끝난 후 월을 변경해 주세요."); return; }
   state.month = new Date(state.month.getFullYear(), state.month.getMonth() + offset, 1);
-  if (!$("#shift-entry").hidden && !shiftSaving) $("#shift-entry-date").value = `${monthString(state.month)}-01`;
+  if (!$("#shift-entry").hidden) state.shiftDate = `${monthString(state.month)}-01`;
   await loadCalendar();
   if (!$("#shift-entry").hidden) renderShiftEntry();
 }
@@ -450,7 +445,7 @@ $("#today").addEventListener("click", handle(async () => {
   if (shiftSaving) { notice("근무 저장이 끝난 후 날짜를 변경해 주세요."); return; }
   const now = new Date();
   state.month = new Date(now.getFullYear(), now.getMonth(), 1);
-  if (!$("#shift-entry").hidden && !shiftSaving) $("#shift-entry-date").value = localDate(now);
+  if (!$("#shift-entry").hidden) state.shiftDate = localDate(now);
   await loadCalendar();
   if (!$("#shift-entry").hidden) renderShiftEntry();
 }));
@@ -458,12 +453,12 @@ const shiftQueue = [];
 let shiftSaving = false;
 let customSaving = false;
 function renderShiftEntry() {
-  const date = $("#shift-entry-date").value;
+  const date = state.shiftDate;
   const shift = state.shifts.find((item) => item.user_id === state.user.id && item.date === date);
   $("#shift-entry-current").textContent = shift ? `기존 근무: ${shiftLabel(shift)}` : "선택한 날짜에 저장된 근무가 없어요.";
   $("#shift-entry-pending").textContent = shiftSaving ? `저장 중 · 대기 ${shiftQueue.length}건` : "";
-  $("#shift-entry-date").disabled = shiftSaving;
   $("#shift-entry-done").disabled = shiftSaving || customSaving;
+  $("#shift-entry-cancel").disabled = shiftSaving || customSaving;
 }
 
 async function saveQueuedShifts() {
@@ -472,12 +467,12 @@ async function saveQueuedShifts() {
   renderShiftEntry();
   try {
     while (shiftQueue.length) {
-      const date = $("#shift-entry-date").value;
+      const date = state.shiftDate;
       if (!date) throw new Error("입력할 날짜를 선택해 주세요.");
       const option = shiftQueue.shift();
       await api(`/groups/${state.groupId}/shifts`, { method: "POST", body: { dates: [date], ...option } });
       const next = moveDate(date, 1);
-      $("#shift-entry-date").value = next;
+      state.shiftDate = next;
       const [year, month] = next.split("-").map(Number);
       state.month = new Date(year, month - 1, 1);
       await loadCalendar();
@@ -501,7 +496,7 @@ function renderShiftButtons() {
     button.type = "button";
     colorShift(button, kind, customTypeId);
     button.addEventListener("click", () => {
-      if (!$("#shift-entry-date").value) { notice("입력할 날짜를 선택해 주세요."); return; }
+      if (!state.shiftDate) { notice("달력에서 날짜를 선택해 주세요."); return; }
       shiftQueue.push({ kind, customTypeId: customTypeId || null });
       renderShiftEntry();
       saveQueuedShifts();
@@ -520,27 +515,23 @@ function renderShiftButtons() {
 $("#shift-entry-open").addEventListener("click", () => {
   if (!$("#shift-entry").hidden) return;
   const today = localDate(new Date());
-  $("#shift-entry-date").value = monthString(state.month) === today.slice(0, 7) ? today : `${monthString(state.month)}-01`;
+  state.shiftDate = monthString(state.month) === today.slice(0, 7) ? today : `${monthString(state.month)}-01`;
   $("#shift-entry").hidden = false;
   $("#app").classList.add("shift-entry-opened");
   $("#shift-entry-open").setAttribute("aria-expanded", "true");
   renderShiftEntry();
   renderCalendar();
 });
-$("#shift-entry-date").addEventListener("change", handle(async (event) => {
-  if (!event.target.value) return;
-  const [year, month] = event.target.value.split("-").map(Number);
-  state.month = new Date(year, month - 1, 1);
-  await loadCalendar();
-  renderShiftEntry();
-}));
-$("#shift-entry-done").addEventListener("click", () => {
+function closeShiftEntry() {
   $("#shift-entry").hidden = true;
   $("#custom-shift-form").hidden = true;
+  $("#custom-shift-form").reset();
   $("#app").classList.remove("shift-entry-opened");
   $("#shift-entry-open").setAttribute("aria-expanded", "false");
   renderCalendar();
-});
+}
+$("#shift-entry-done").addEventListener("click", closeShiftEntry);
+$("#shift-entry-cancel").addEventListener("click", closeShiftEntry);
 $("#custom-shift-cancel").addEventListener("click", () => { $("#custom-shift-form").hidden = true; });
 $("#custom-shift-form").addEventListener("submit", handle(async (event) => {
   event.preventDefault();
@@ -563,11 +554,17 @@ $("#custom-shift-form").addEventListener("submit", handle(async (event) => {
   }
 }));
 $("#cancel-edit").addEventListener("click", resetEventForm);
+$("#day-dialog").addEventListener("cancel", (event) => {
+  if ($("#event-submit").disabled) event.preventDefault();
+});
 $("#event-form").addEventListener("submit", handle(async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
   const id = form.elements.id.value;
   $("#event-submit").disabled = true;
+  const closeButtons = $("#day-dialog").querySelectorAll('[data-close="day-dialog"]');
+  closeButtons.forEach((button) => { button.disabled = true; });
+  $("#cancel-edit").disabled = true;
   try {
     await api(`/groups/${state.groupId}/events`, {
       method: id ? "PUT" : "POST",
@@ -576,14 +573,17 @@ $("#event-form").addEventListener("submit", handle(async (event) => {
     state.selectedDate = form.elements.date.value;
     const [year, month] = state.selectedDate.split("-").map(Number);
     state.month = new Date(year, month - 1, 1);
-    if (!$("#shift-entry").hidden) $("#shift-entry-date").value = state.selectedDate;
+    if (!$("#shift-entry").hidden) state.shiftDate = state.selectedDate;
     resetEventForm();
     await loadCalendar();
     renderDay();
     if (!$("#shift-entry").hidden) renderShiftEntry();
+    if ($("#day-done").hidden) $("#day-dialog").close();
     notice(id ? "일정을 수정했어요." : "일정을 추가했어요.");
   } finally {
     $("#event-submit").disabled = false;
+    closeButtons.forEach((button) => { button.disabled = false; });
+    $("#cancel-edit").disabled = false;
   }
 }));
 

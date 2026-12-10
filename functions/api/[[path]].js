@@ -2,7 +2,7 @@ const encoder = new TextEncoder();
 const DAY = 86400000;
 const SESSION_TIME = 30 * DAY;
 const KINDS = new Set(["morning", "day", "night", "off", "vacation"]);
-const KIND_LABELS = new Set(["모닝", "데이", "나이트", "휴무", "휴가"]);
+const KIND_LABELS = new Set(["모닝", "데이", "나이트", "휴무", "휴가", "M", "D", "N", "DO"]);
 const EVENT_COLORS = new Set(["blue", "pink", "green", "orange", "purple", "gray"]);
 
 function response(data, status = 200, headers = {}) {

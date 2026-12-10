@@ -131,7 +131,7 @@ test("가입, 공유, 근무와 일정의 접근 권한", { skip: !base }, async
   assert.equal(after.data.events.length, 0);
   const typeEndpoint = "/shift-types";
   assert.equal((await request(typeEndpoint)).status, 401);
-  for (const name of ["", "  ", "모닝", "가".repeat(21)]) {
+  for (const name of ["", "  ", "모닝", "M", "D", "N", "DO", "가".repeat(21)]) {
     assert.equal((await request(typeEndpoint, { method: "POST", cookie: alice.cookie, body: { name } })).status, 400);
   }
   assert.equal((await request(typeEndpoint, { method: "POST", cookie: alice.cookie, body: { name: " 교육 " } })).status, 201);
