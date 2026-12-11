@@ -414,6 +414,10 @@ async function enterApp(user) {
 
 $("#login-tab").addEventListener("click", () => showAuth(false));
 $("#register-tab").addEventListener("click", () => showAuth(true));
+$("#refresh").addEventListener("click", () => {
+  if (shiftSaving || customSaving) { notice("저장이 끝난 후 새로고침해 주세요."); return; }
+  location.reload();
+});
 $("#profile-open").addEventListener("click", () => {
   $("#profile-form").elements.name.value = state.user.name;
   $("#profile-dialog").showModal();
